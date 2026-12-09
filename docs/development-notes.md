@@ -62,7 +62,7 @@
 
 ### 3.1 安全与正确性（最高优先级）
 
-1. **认证可伪造**：`api/deps.py` 从 `X-User-Id` 读取身份，`ChatRequest` 自带 `role` / `allowed_prefixes`。管理路由 `/metrics`、`/admin/stats`、`/prompts`、`/admin/semantic/rebuild` 无角色校验。
+1. **认证（T01 已解决）**：已改为服务端 JWT，`X-User-Id` 被忽略，`ChatRequest` 不再携带角色/前缀，管理路由要求 `admin`。剩余风险是开发用 `JWT_SECRET` 与 `DEMO_USERS` 必须在生产替换。
 2. **`flexible_query` 缺少权限过滤**：`query_active_product` 与 `semantic_search_products` 做了前缀过滤，但 NL2SQL 链路直接执行生成的 SQL，未注入服务端权限条件。
 3. **SQL 校验仍是正则白名单**：`validate_readonly_sql()` 只检查非空、无分号、无危险词、以 `SELECT` 开头；不校验是否包含有效时间条件，也不防御复杂表达式绕过。生产环境尚未强制只读数据库账号。
 4. **审计写入失败静默**：`log_query()` 只记 warning，看板数据可能缺失且无告警。

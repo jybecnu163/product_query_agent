@@ -66,6 +66,7 @@ python -m ruff check src tests       # 静态检查
 | 指标          | `enable_prometheus`、`prometheus_port`                                      |
 | 语义搜索        | `semantic_model`、`semantic_min_score`                                      |
 | Prompt / 会话 | `default_prompt_version`、`summarize_threshold`、`keep_recent`               |
+| 认证 | `jwt_secret`、`jwt_algorithm`、`access_token_ttl_minutes`、`demo_users` |
 | 日志 / 模型下载   | `log_level`、`hf_endpoint`、`hf_offline`                                     |
 
 ### 3.3 新增配置项步骤
@@ -137,7 +138,8 @@ python -m ruff check src tests       # 静态检查
 ### 5.5 api
 
 - `app.py`：应用工厂、静态挂载 `/static`、注册 5 个路由模块、`lifespan`。
-- `deps.py`：`extract_user()` 从 `X-User-Id` 与请求体构造 `UserContext`。
+- `auth.py`：JWT 签发/校验、`DEMO_USERS` 解析、`get_authenticated_user()` 与 `require_admin()`。
+- `deps.py`：统一暴露认证依赖；不再从请求头/请求体读取身份。
 - `schemas.py`：`ChatRequest`、`FeedbackRequest`、`FeedbackResponse`、`RebuildResponse`。
 - `routers/`：按业务域拆分的 APIRouter。
 - `templating.py`：`Jinja2Templates` 指向包内 `templates/`。
@@ -148,7 +150,8 @@ python -m ruff check src tests       # 静态检查
 |------|---------------------------|---------------------------------|-------------------------------------------------|
 | GET  | `/`, `/test`              | 无                               | `test.html`                                     |
 | GET  | `/admin`                  | 无                               | `admin.html`                                    |
-| POST | `/chat`                   | `ChatRequest`                   | `{"answer", "user_id", "thread_id"}`            |
+| POST | `/auth/login`             | `LoginRequest`                  | `{"access_token", "token_type"}`                |
+| POST | `/chat`                   | `ChatRequest` + Bearer 凭证     | `{"answer", "user_id", "thread_id"}`            |
 | POST | `/chat/stream`            | `ChatRequest`                   | `text/event-stream`，`data: <token>`，结束 `[DONE]` |
 | POST | `/chat/stream_thinking`   | `ChatRequest`                   | `text/event-stream`，逐行 `data: {"type": ...}`    |
 | POST | `/chat/export`            | `ChatRequest`（`question` 作为产品名） | `text/csv` 或 `{"error": ...}`                   |
@@ -158,6 +161,8 @@ python -m ruff check src tests       # 静态检查
 | GET  | `/admin/stats?days=7`     | 查询参数 `days`                     | 看板统计字典                                          |
 | GET  | `/prompts`                | 无                               | `{"prompts": [...]}`                            |
 | POST | `/admin/semantic/rebuild` | 无                               | `{"success", "count"}`                          |
+
+除页面与 `/auth/login` 外，所有接口均需在 `Authorization` 头携带 `Bearer <token>`；管理路由额外要求 `role=admin`。
 
 SSE 公共响应头：`Cache-Control: no-cache`、`Connection: keep-alive`、`X-Accel-Buffering: no`。
 
@@ -237,7 +242,7 @@ SSE 公共响应头：`Cache-Control: no-cache`、`Connection: keep-alive`、`X-
 
 | 问题                                        | 位置                                                           | 建议                         |
 |-------------------------------------------|--------------------------------------------------------------|----------------------------|
-| 身份可伪造，管理路由无鉴权                             | `api/deps.py`、`api/routers/admin.py`                         | 接入 JWT/Session 与角色依赖       |
+| 开发用 JWT 密钥与演示用户需替换                        | `core/config.py`、`api/auth.py`                               | 接入企业身份系统与强随机密钥      |
 | `flexible_query` 未做 `allowed_prefixes` 过滤 | `services/sql_generator.py` → `repositories/product.py`      | 在 SQL 生成时注入服务端权限条件         |
 | SQL 校验不强制有效时间条件                           | `services/sql_generator.py`                                  | 改用 SQL 解析器白名单，并强制时间条件      |
 | 会话、限流、指标、Prompt 缓存、向量索引均为进程内状态            | `services/agent_graph.py`、`infra/*`、`repositories/prompt.py` | 多实例部署前迁移到共享存储              |

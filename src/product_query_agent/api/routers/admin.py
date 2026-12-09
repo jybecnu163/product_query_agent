@@ -1,16 +1,17 @@
 """管理 / 运维路由。"""
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from ...infra.metrics import metrics
 from ...infra.semantic import semantic_index
 from ...repositories.prompt import list_prompts
 from ...repositories.stats import get_admin_stats
+from ..deps import require_admin
 from ..schemas import RebuildResponse
 
 logger = logging.getLogger("product_agent.api")
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_admin)])
 
 
 @router.get("/metrics")

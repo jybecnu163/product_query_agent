@@ -46,10 +46,11 @@ product_query_agent/
     ├── demo.py                     # 本地演示
     ├── api/
     │   ├── app.py                  # 应用工厂、lifespan、静态挂载、路由注册
-    │   ├── deps.py                 # 请求用户上下文注入
+    │   ├── deps.py                 # 认证依赖注入
+    │   ├── auth.py                 # JWT 签发/校验、演示用户、管理员依赖
     │   ├── schemas.py              # Pydantic 请求/响应模型
     │   ├── templating.py           # Jinja2Templates 实例
-    │   └── routers/                # pages / chat / products / feedback / admin
+    │   └── routers/                # pages / auth / chat / products / feedback / admin
     ├── core/
     │   ├── config.py               # Settings 与全局 settings
     │   ├── constants.py            # Prompt、类别映射、写意图正则、节点标签
@@ -133,8 +134,8 @@ sequenceDiagram
     participant Repo as repositories
     participant Infra as infra（缓存/DB/LLM）
 
-    C->>R: POST /chat（question、thread_id、X-User-Id）
-    R->>D: extract_user() 构造 UserContext
+    C->>R: POST /chat（question、thread_id、Authorization: Bearer）
+    R->>D: get_authenticated_user() 解析 JWT 构造 UserContext
     R->>A: ask_async()
     A->>A: 写意图正则拦截 → 令牌桶限流 → 设置 ContextVar
     A->>Repo: get_prompt()（内存 → DB → 兜底）
@@ -219,7 +220,7 @@ sequenceDiagram
 2. **SQL 只读白名单**：`services.sql_generator.validate_readonly_sql()` 禁止多语句、危险关键字与非 `SELECT` 语句。
 3. **权限过滤**：`UserContext.can_access()` 基于 `allowed_prefixes` 过滤产品；`admin` 角色拥有全权限。
 4. **审计留痕**：SQL 执行钩子、业务审计日志、`query_log` / `feedback` 表三层记录。
-5. **当前认证限制**：身份来自 `X-User-Id`，角色与前缀来自请求体，可被客户端伪造；管理路由未做角色校验。生产环境必须改为服务端可信的 JWT/Session。
+5. **认证与授权**：身份由服务端 JWT 提供，`X-User-Id` 已被忽略，`role` / `allowed_prefixes` 不再由客户端提交；管理路由要求 `admin` 角色。生产环境必须替换 `JWT_SECRET` 并将 `DEMO_USERS` 接入真实用户系统。
 6. **数据库账号**：当前校验是防御性措施而非安全边界；生产环境应使用**只读数据库账号**。
 
 ## 9. 可观测性
@@ -245,5 +246,5 @@ graph LR
 
 - 将 `MemorySaver` 替换为共享 Checkpointer（Redis / DB）。
 - 将限流桶、指标、Prompt 缓存、语义索引、告警去重迁移到共享存储。
-- 接入统一认证与授权，移除客户端自带角色。
+- 替换开发用 `JWT_SECRET` 与 `DEMO_USERS`，接入企业统一身份系统。
 - 为 NL2SQL 账号配置最小权限，并补充 SQL 解析级校验（当前为正则白名单）。

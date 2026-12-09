@@ -62,6 +62,13 @@ class Settings(BaseSettings):
     summarize_threshold: int = 20
     keep_recent: int = 6
 
+    # 认证（JWT）
+    jwt_secret: str = "dev-only-secret-change-me-32bytes-min"
+    jwt_algorithm: str = "HS256"
+    access_token_ttl_minutes: int = 60
+    # 演示用户：JSON 数组，元素含 user_id/password/role/allowed_prefixes
+    demo_users: str = "[]"
+
     # 日志与模型下载地址
     log_level: str = "INFO"
     hf_endpoint: str = "https://hf-mirror.com"

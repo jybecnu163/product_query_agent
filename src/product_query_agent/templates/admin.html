@@ -8,6 +8,15 @@
 <h1>管理看板</h1>
 
 <div class="card kpi-card">
+  <div class="btn-row" style="margin-top:0;align-items:center;">
+    <input type="text" id="adminUser" value="admin_001" style="max-width:180px;">
+    <input type="password" id="adminPassword" value="admin123" style="max-width:180px;">
+    <button class="btn-secondary" id="btnAdminLogin" onclick="adminLogin()">管理员登录</button>
+    <span class="meta" id="adminAuthStatus">未登录</span>
+  </div>
+</div>
+
+<div class="card kpi-card">
   <div class="kpi">
     <div class="kpi-item"><div class="kpi-value" id="kpi-total">-</div><div class="kpi-label">总查询</div></div>
     <div class="kpi-item"><div class="kpi-value" id="kpi-ok">-</div><div class="kpi-label">成功</div></div>

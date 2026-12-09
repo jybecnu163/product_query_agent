@@ -13,7 +13,7 @@ from ..infra.database import dispose_engine
 from ..infra.metrics import metrics
 from ..infra.semantic import semantic_index
 from ..services.tasks import semantic_rebuild_task, stock_monitor_task
-from .routers import admin, chat, feedback, pages, products
+from .routers import admin, auth, chat, feedback, pages, products
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -54,7 +54,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-    for module in (pages, chat, products, feedback, admin):
+    for module in (pages, auth, chat, products, feedback, admin):
         app.include_router(module.router)
     return app
 

@@ -4,13 +4,13 @@ import io
 import json
 import logging
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
-from ...core.security import current_user
+from ...core.security import UserContext, current_user
 from ...services.agent import ask_async, ask_stream, ask_stream_with_thinking
 from ...services.product_tools import query_active_product
-from ..deps import extract_user
+from ..deps import get_authenticated_user
 from ..schemas import ChatRequest
 
 logger = logging.getLogger("product_agent.api")
@@ -24,16 +24,17 @@ SSE_HEADERS = {
 
 
 @router.post("/chat")
-async def chat(request: Request, body: ChatRequest) -> dict:
-    user = extract_user(request, body)
+async def chat(
+    body: ChatRequest, user: UserContext = Depends(get_authenticated_user)
+) -> dict:
     answer = await ask_async(body.question, user, thread_id=body.thread_id)
     return {"answer": answer, "user_id": user.user_id, "thread_id": body.thread_id}
 
 
 @router.post("/chat/stream")
-async def chat_stream(request: Request, body: ChatRequest) -> StreamingResponse:
-    user = extract_user(request, body)
-
+async def chat_stream(
+    body: ChatRequest, user: UserContext = Depends(get_authenticated_user)
+) -> StreamingResponse:
     async def generate():
         try:
             async for chunk in ask_stream(body.question, user, thread_id=body.thread_id):
@@ -49,9 +50,9 @@ async def chat_stream(request: Request, body: ChatRequest) -> StreamingResponse:
 
 
 @router.post("/chat/stream_thinking")
-async def chat_stream_thinking(request: Request, body: ChatRequest) -> StreamingResponse:
-    user = extract_user(request, body)
-
+async def chat_stream_thinking(
+    body: ChatRequest, user: UserContext = Depends(get_authenticated_user)
+) -> StreamingResponse:
     async def generate():
         try:
             async for event in ask_stream_with_thinking(
@@ -67,9 +68,10 @@ async def chat_stream_thinking(request: Request, body: ChatRequest) -> Streaming
 
 
 @router.post("/chat/export", response_model=None)
-async def chat_export(request: Request, body: ChatRequest):
+async def chat_export(
+    body: ChatRequest, user: UserContext = Depends(get_authenticated_user)
+):
     """按产品名导出 CSV（不走 LLM，直接使用结构化查询）。"""
-    user = extract_user(request, body)
     token = current_user.set(user)
     try:
         raw = await query_active_product.ainvoke({"name": body.question})

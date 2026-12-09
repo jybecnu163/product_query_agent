@@ -2,6 +2,7 @@ const chatArea = document.getElementById('chatArea');
 let hasMessages = false;
 let lastQuestion = '';
 let currentConfig = null;
+let authToken = localStorage.getItem('pqa_token') || '';
 
 function clearChat() {
   chatArea.innerHTML = `
@@ -14,17 +15,44 @@ function clearChat() {
 }
 
 function applyPreset(type) {
-  const userId = document.getElementById('userId');
-  const role = document.getElementById('role');
-  const prefixes = document.getElementById('allowedPrefixes');
   const presets = {
-    admin: ['admin_001', 'admin', ''],
-    'user-mac': ['user_mac_001', 'user', 'MacBook,iPad'],
-    'user-none': ['user_none_001', 'user', 'Nothing'],
+    admin: ['admin_001', 'admin123'],
+    'user-mac': ['user_mac_001', 'user123'],
+    'user-none': ['user_none_001', 'user123'],
   };
   const preset = presets[type];
   if (!preset) return;
-  [userId.value, role.value, prefixes.value] = preset;
+  document.getElementById('userId').value = preset[0];
+  document.getElementById('password').value = preset[1];
+}
+
+async function login() {
+  const status = document.getElementById('authStatus');
+  const userId = document.getElementById('userId').value.trim();
+  const password = document.getElementById('password').value;
+  status.textContent = '登录中...';
+  try {
+    const resp = await fetch('/auth/login', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({user_id: userId, password: password}),
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    authToken = data.access_token;
+    localStorage.setItem('pqa_token', authToken);
+    status.textContent = `已登录：${userId}`;
+  } catch (e) {
+    authToken = '';
+    localStorage.removeItem('pqa_token');
+    status.textContent = '登录失败：' + e.message;
+  }
+}
+
+function authHeaders() {
+  const headers = {'Content-Type': 'application/json'};
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+  return headers;
 }
 
 function removeEmpty() {
@@ -86,7 +114,7 @@ async function submitFeedback(rating, answer) {
   try {
     await fetch('/feedback', {
       method: 'POST',
-      headers: {'Content-Type': 'application/json', 'X-User-Id': currentConfig.user_id},
+      headers: authHeaders(),
       body: JSON.stringify({
         thread_id: currentConfig.thread_id,
         question: lastQuestion,
@@ -116,13 +144,13 @@ function getRequestConfig() {
     alert('请输入问题');
     return null;
   }
+  if (!authToken) {
+    alert('请先登录并获取凭证');
+    return null;
+  }
   currentConfig = {
     question,
     thread_id: document.getElementById('threadId').value.trim() || 'default',
-    role: document.getElementById('role').value,
-    allowed_prefixes: document.getElementById('allowedPrefixes').value
-      .split(',').map((s) => s.trim()).filter(Boolean),
-    user_id: document.getElementById('userId').value.trim() || 'anonymous',
   };
   return currentConfig;
 }
@@ -177,12 +205,10 @@ async function sendNormal() {
   try {
     const resp = await fetch('/chat', {
       method: 'POST',
-      headers: {'Content-Type': 'application/json', 'X-User-Id': cfg.user_id},
+      headers: authHeaders(),
       body: JSON.stringify({
         question: cfg.question,
         thread_id: cfg.thread_id,
-        role: cfg.role,
-        allowed_prefixes: cfg.allowed_prefixes,
       }),
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${await resp.text()}`);
@@ -208,12 +234,10 @@ async function sendStream() {
   try {
     const resp = await fetch('/chat/stream', {
       method: 'POST',
-      headers: {'Content-Type': 'application/json', 'X-User-Id': cfg.user_id},
+      headers: authHeaders(),
       body: JSON.stringify({
         question: cfg.question,
         thread_id: cfg.thread_id,
-        role: cfg.role,
-        allowed_prefixes: cfg.allowed_prefixes,
       }),
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -305,12 +329,10 @@ async function sendWithThinking() {
   try {
     const resp = await fetch('/chat/stream_thinking', {
       method: 'POST',
-      headers: {'Content-Type': 'application/json', 'X-User-Id': cfg.user_id},
+      headers: authHeaders(),
       body: JSON.stringify({
         question: cfg.question,
         thread_id: cfg.thread_id,
-        role: cfg.role,
-        allowed_prefixes: cfg.allowed_prefixes,
       }),
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);

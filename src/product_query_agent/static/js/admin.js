@@ -1,5 +1,36 @@
+let adminToken = localStorage.getItem('pqa_token') || '';
+
+function adminHeaders() {
+  return adminToken ? {'Authorization': `Bearer ${adminToken}`} : {};
+}
+
+async function adminLogin() {
+  const status = document.getElementById('adminAuthStatus');
+  status.textContent = '登录中...';
+  try {
+    const resp = await fetch('/auth/login', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        user_id: document.getElementById('adminUser').value.trim(),
+        password: document.getElementById('adminPassword').value,
+      }),
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    adminToken = data.access_token;
+    localStorage.setItem('pqa_token', adminToken);
+    status.textContent = '已登录';
+    await loadStats();
+  } catch (e) {
+    adminToken = '';
+    localStorage.removeItem('pqa_token');
+    status.textContent = '登录失败：' + e.message;
+  }
+}
+
 async function loadStats() {
-  const response = await fetch('/admin/stats?days=7');
+  const response = await fetch('/admin/stats?days=7', {headers: adminHeaders()});
   const data = await response.json();
   if (!response.ok || data.error) {
     throw new Error(data.error || `HTTP ${response.status}`);

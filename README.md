@@ -35,6 +35,7 @@ product_query_agent/
 - [开发设计文档](docs/development-design.md)：开发规范、配置管理、模块设计、接口契约与扩展指南
 - [开发说明](docs/development-notes.md)：项目实测结果、现状评估与改进方向
 - [开发任务清单](docs/task-backlog.md)：可依次独立执行的任务拆解与验收标准
+- [开发日志](docs/dev-log.md)：每个任务的实际改动与验收记录
 
 ## 快速开始
 
@@ -82,10 +83,16 @@ python main.py demo
 请求示例：
 
 ```bash
+# 1. 登录获取凭证（演示用户见 .env.example 的 DEMO_USERS）
+TOKEN=$(curl -s -X POST http://localhost:8000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"user_id":"admin_001","password":"admin123"}' | python -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
+
+# 2. 携带 Bearer 凭证调用接口
 curl -X POST http://localhost:8000/chat \
   -H "Content-Type: application/json" \
-  -H "X-User-Id: admin_001" \
-  -d '{"question":"iPhone 15 的库存和价格？","thread_id":"demo-1","role":"admin"}'
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"question":"iPhone 15 的库存和价格？","thread_id":"demo-1"}'
 ```
 
 ## 配置
@@ -101,5 +108,5 @@ pytest
 ## 安全说明
 
 - Agent 仅允许只读查询：写意图先由正则拦截，LLM 生成的 SQL 还要经过单条 `SELECT` 白名单校验；**生产环境仍应使用只读数据库账号**。
-- 当前 `X-User-Id` 与请求体中的 `role` / `allowed_prefixes` 仅用于本地演示，可被客户端伪造。生产环境必须改为从 JWT / Session 解析服务端可信的身份信息。
+- 身份由服务端 JWT 提供，客户端不再提交 `role` / `allowed_prefixes`；`X-User-Id` 已被忽略。生产环境必须替换 `JWT_SECRET` 并将 `DEMO_USERS` 接入真实用户系统。
 - 会话状态使用内存 `MemorySaver`，限流桶与指标亦为进程内状态；多实例部署时需替换为 Redis 等共享存储。

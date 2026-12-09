@@ -1,16 +1,14 @@
 """HTTP 请求模型。"""
-from typing import List, Literal, Optional
+from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
 
 class ChatRequest(BaseModel):
-    """聊天请求。role / allowed_prefixes 仅用于本地演示的权限模拟。"""
+    """聊天请求。身份与权限由服务端 JWT 决定，客户端不得携带。"""
 
     question: str = Field(min_length=1)
     thread_id: str = "default"
-    role: str = "user"
-    allowed_prefixes: List[str] = Field(default_factory=list)
 
 
 class FeedbackRequest(BaseModel):
