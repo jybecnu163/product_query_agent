@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Product Query Agent - 测试台{% endblock %}
+{% block body %}
+<div class="container">
+  <div class="panel">
+    <h1>产品查询 Agent</h1>
+    <div class="subtitle">测试台 · LangGraph + MySQL</div>
+
+    <h2>用户身份</h2>
+    <label for="userId">用户 ID</label>
+    <input type="text" id="userId" value="admin_001" placeholder="例如 admin_001">
+
+    <label for="role">角色</label>
+    <select id="role">
+      <option value="admin">admin（管理员，全权限）</option>
+      <option value="user">user（普通用户，受限）</option>
+    </select>
+
+    <label for="allowedPrefixes">允许访问的产品前缀（仅 user 角色生效，逗号分隔）</label>
+    <input type="text" id="allowedPrefixes" placeholder="例如 MacBook,iPad" value="MacBook,iPad">
+
+    <label for="threadId">会话 ID（thread_id）</label>
+    <input type="text" id="threadId" value="test-session-1" placeholder="同一 ID 延续多轮对话">
+
+    <div class="presets">
+      <span class="preset" onclick="applyPreset('admin')">管理员</span>
+      <span class="preset" onclick="applyPreset('user-mac')">MacBook 用户</span>
+      <span class="preset" onclick="applyPreset('user-none')">无权限用户</span>
+    </div>
+
+    <button class="btn-secondary full-width" onclick="clearChat()">清空对话</button>
+  </div>
+
+  <div class="panel">
+    <h2>对话</h2>
+    <div class="chat-area" id="chatArea">
+      <div class="empty">
+        <div class="empty-icon">💬</div>
+        输入问题开始测试<br>
+        <small>试试问：“iPhone 的库存和价格是多少？”</small>
+      </div>
+    </div>
+
+    <label for="question">问题</label>
+    <textarea id="question" placeholder="例如：iPhone 的库存和价格是多少？" onkeydown="if(event.ctrlKey && event.key==='Enter'){event.preventDefault();sendNormal();}"></textarea>
+
+    <div class="btn-row">
+      <button class="btn-primary" id="btnNormal" onclick="sendNormal()">普通查询</button>
+      <button class="btn-stream" id="btnStream" onclick="sendStream()">流式查询</button>
+      <button class="btn-thinking" id="btnThinking" onclick="sendWithThinking()">思考模式</button>
+    </div>
+    <div class="status-bar">
+      <span><span class="dot idle" id="statusDot"></span><span id="statusText">就绪</span></span>
+      <span id="timer"></span>
+      <span class="status-hint">提示：Ctrl+Enter 发送</span>
+    </div>
+  </div>
+</div>
+<script src="{{ url_for('static', path='/js/chat.js') }}" defer></script>
+{% endblock %}
