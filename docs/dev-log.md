@@ -117,3 +117,11 @@
 - **验收结果**：98 个测试通过；请求 ID 透传、错误体关联均被测试覆盖。
 - **验证命令**：`python -m pytest -q`
 
+## T10 指标口径统一（2026-12-09）
+
+- **状态**：完成
+- **目标**：Prometheus 与内存模式返回同口径快照。
+- **改动摘要**：`infra/metrics.py` 的 `snapshot()` 在 Prometheus 模式下直接读取 Counter/Histogram，返回与内存模式相同的字段，并增加 `source` 标识。
+- **验收结果**：99 个测试通过；两种模式字段一致，Prometheus 数值按标签聚合。
+- **验证命令**：`python -m pytest -q`
+

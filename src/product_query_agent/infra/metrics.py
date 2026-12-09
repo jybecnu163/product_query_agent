@@ -98,8 +98,40 @@ class Metrics:
         if self.prom_available:
             self.active_requests.inc() if delta > 0 else self.active_requests.dec()
 
+    @staticmethod
+    def _counter_value(counter, **labels) -> float:
+        """读取 Prometheus Counter 当前值；未初始化时返回 0。"""
+        if counter is None:
+            return 0
+        child = counter.labels(**labels) if labels else counter
+        return child._value.get()
+
     def snapshot(self) -> dict:
-        return self.memory.snapshot()
+        """返回与内存模式同口径的指标快照。"""
+        if not self.prom_available:
+            return {**self.memory.snapshot(), "source": "memory"}
+
+        query_count = sum(
+            self._counter_value(self.query_counter, status=status)
+            for status in ("ok", "error", "write_rejected", "rate_limited")
+        )
+        cache_hits = self._counter_value(self.cache_counter, result="hit")
+        cache_misses = self._counter_value(self.cache_counter, result="miss")
+        total_cache = cache_hits + cache_misses
+
+        latency_count = self.query_latency._count.get() if self.query_latency else 0
+        latency_sum = self.query_latency._sum.get() if self.query_latency else 0.0
+
+        return {
+            "query_count": int(query_count),
+            "cache_hits": int(cache_hits),
+            "cache_misses": int(cache_misses),
+            "cache_hit_rate": f"{(cache_hits / total_cache * 100):.1f}%" if total_cache else "N/A",
+            "avg_ms": f"{(latency_sum / latency_count * 1000):.2f}" if latency_count else "N/A",
+            "rate_limited": int(self._counter_value(self.rate_limit_counter)),
+            "denied": int(self._counter_value(self.permission_denied)),
+            "source": "prometheus",
+        }
 
 
 metrics = Metrics()
