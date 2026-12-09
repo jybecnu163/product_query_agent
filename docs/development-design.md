@@ -68,7 +68,7 @@ pre-commit install                   # 安装提交前钩子（可选）
 | 语义搜索        | `semantic_model`、`semantic_min_score`                                      |
 | Prompt / 会话 | `default_prompt_version`、`prompt_cache_ttl`、`summarize_threshold`、`keep_recent` |
 | 认证 | `jwt_secret`、`jwt_algorithm`、`access_token_ttl_minutes`、`demo_users` |
-| 日志 / 模型下载   | `log_level`、`hf_endpoint`、`hf_offline`                                     |
+| 日志 / 模型下载   | `log_level`、`log_json`、`hf_endpoint`、`hf_offline`                         |
 
 ### 3.3 新增配置项步骤
 
@@ -98,7 +98,8 @@ pre-commit install                   # 安装提交前钩子（可选）
 
 - `config.py`：`Settings`、`get_settings()`、`settings`，以及旧常量别名（向后兼容）。
 - `constants.py`：系统 Prompt、兜底 Prompt、类别词映射 `CATEGORY_MAP`、写意图正则、节点中文标签 `NODE_LABELS`。
-- `logging.py`：`logger`、`audit_logger`、`sql_logger`，日志级别由 `settings.log_level` 决定。
+- `logging.py`：`logger`、`audit_logger`、`sql_logger`、`request_id_var`；`LOG_JSON=true` 时输出 JSON 行。
+- `api/middleware.py`：`RequestIdMiddleware` 生成/透传 `X-Request-Id`。
 - `security.py`：`UserContext.can_access()`、`current_user: ContextVar`、`get_current_user()`。
 
 ### 5.2 infra

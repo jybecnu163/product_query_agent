@@ -77,6 +77,7 @@ class Settings(BaseSettings):
 
     # 日志与模型下载地址
     log_level: str = "INFO"
+    log_json: bool = False
     hf_endpoint: str = "https://hf-mirror.com"
     hf_offline: bool = True
 

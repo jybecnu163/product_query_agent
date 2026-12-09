@@ -106,3 +106,14 @@
 - **验收结果**：97 个测试通过；错误响应统一为 `{"error": {code, message, request_id, details}}`，500 不泄露异常细节。
 - **验证命令**：`python -m pytest -q` + `python -m ruff check src tests`
 
+## T09 请求 ID 与结构化日志（2026-12-09）
+
+- **状态**：完成
+- **目标**：请求、日志、审计与 SSE 事件可通过同一 ID 关联。
+- **改动摘要**：
+  - 新增 `api/middleware.py`：生成/透传 `X-Request-Id`，写入响应头并绑定 ContextVar。
+  - `core/logging.py` 支持 `LOG_JSON=true` 的 JSON 行日志，所有日志自动带 `request_id`。
+  - 错误响应与思考流 `done` / `error` 事件携带 `request_id`。
+- **验收结果**：98 个测试通过；请求 ID 透传、错误体关联均被测试覆盖。
+- **验证命令**：`python -m pytest -q`
+

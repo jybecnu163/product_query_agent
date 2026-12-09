@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from ..core.constants import NODE_LABELS, WRITE_INTENT_PATTERN, WRITE_REJECT_MESSAGE
-from ..core.logging import logger
+from ..core.logging import get_request_id, logger
 from ..core.security import UserContext, current_user
 from ..infra.metrics import metrics
 from ..infra.ratelimit import get_bucket
@@ -112,14 +112,14 @@ async def ask_stream_with_thinking(
     if WRITE_INTENT_PATTERN.search(question):
         yield {"type": "thinking", "content": "检测到写操作意图"}
         yield {"type": "token", "content": WRITE_REJECT_MESSAGE}
-        yield {"type": "done"}
+        yield {"type": "done", "request_id": get_request_id()}
         return
 
     if not await get_bucket(user.user_id).acquire(timeout=0):
         metrics.record_rate_limited()
         yield {"type": "thinking", "content": "触发限流"}
         yield {"type": "token", "content": "请求过于频繁，请稍后再试。"}
-        yield {"type": "done"}
+        yield {"type": "done", "request_id": get_request_id()}
         return
 
     token = current_user.set(user)
@@ -173,9 +173,9 @@ async def ask_stream_with_thinking(
                     name in NODE_LABELS or name == node):
                 yield {"type": "node_end", "node": node}
 
-        yield {"type": "done"}
+        yield {"type": "done", "request_id": get_request_id()}
     except Exception as exc:  # noqa: BLE001 - Agent 异常转为友好结果
         logger.exception("流式执行异常：%s", exc)
-        yield {"type": "error", "content": str(exc)}
+        yield {"type": "error", "content": str(exc), "request_id": get_request_id()}
     finally:
         current_user.reset(token)

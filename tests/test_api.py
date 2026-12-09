@@ -43,6 +43,14 @@ def error_client(_patched_app):
         yield test_client
 
 
+def test_request_id_header(client):
+    generated = client.get("/test")
+    assert generated.headers["X-Request-Id"]
+
+    propagated = client.get("/test", headers={"X-Request-Id": "my-request-id"})
+    assert propagated.headers["X-Request-Id"] == "my-request-id"
+
+
 def test_pages_and_static_assets(client):
     assert "测试台" in client.get("/test").text
     assert "管理看板" in client.get("/admin").text
@@ -196,6 +204,7 @@ def test_validation_error_envelope(error_client):
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
+    assert response.json()["error"]["request_id"] == response.headers["X-Request-Id"]
 
 
 def test_http_exception_envelope(error_client):

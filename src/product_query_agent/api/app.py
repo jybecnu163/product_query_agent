@@ -18,6 +18,7 @@ from ..infra.metrics import metrics
 from ..infra.ratelimit import close_ratelimit
 from ..infra.semantic import semantic_index
 from ..services.tasks import semantic_rebuild_task, stock_monitor_task
+from .middleware import RequestIdMiddleware
 from .routers import admin, auth, chat, feedback, pages, products
 from .schemas import ErrorResponse
 
@@ -87,6 +88,7 @@ def create_app() -> FastAPI:
         description="基于 FastAPI + LangGraph 的产品只读查询助手",
         lifespan=lifespan,
     )
+    app.add_middleware(RequestIdMiddleware)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     @app.exception_handler(HTTPException)
