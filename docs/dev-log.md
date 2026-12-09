@@ -72,3 +72,15 @@
 - **验收结果**：缓存命中、TTL 过期重读、缺失兜底、主动清空均被测试覆盖；`close_cache()` 关闭路径也被覆盖。
 - **验证命令**：`python -m pytest -q` → `58 passed`
 
+## T06 静态检查清零与 pre-commit（2026-12-09）
+
+- **状态**：完成
+- **目标**：Ruff 检查清零并建立提交前门禁。
+- **改动摘要**：
+  - 自动修复 43 项（类型注解、导入、正则别名、未用导入等）。
+  - 16 处有意的宽泛 `except` 添加带说明的 `noqa`；FastAPI `Depends` 的 B008 通过 per-file ignore 豁免。
+  - `logger.exception` 冗余异常对象移除；测试中的宽泛 `pytest.raises` 改为 `HTTPException`。
+  - 新增 `.pre-commit-config.yaml`，dev 依赖增加 `pre-commit`。
+- **验收结果**：`python -m ruff check src tests` → `All checks passed!`；58 个测试全部通过。
+- **验证命令**：`python -m ruff check src tests` + `python -m pytest -q`
+

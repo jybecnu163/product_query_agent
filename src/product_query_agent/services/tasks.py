@@ -20,7 +20,7 @@ async def stock_monitor_task() -> None:
                 _notified.add(product_id)
                 logger.warning("[库存告警] %s 库存仅剩 %s 件", name, stock)
                 # TODO: 对接通知渠道（企业微信 / 钉钉 / 邮件）
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - 后台任务需持续运行
             logger.exception("库存监控异常：%s", exc)
 
         await asyncio.sleep(settings.stock_monitor_interval)

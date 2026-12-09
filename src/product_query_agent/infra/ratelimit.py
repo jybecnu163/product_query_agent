@@ -135,7 +135,7 @@ def get_bucket(user_id: str) -> TokenBucket | RedisTokenBucket:
     if settings.ratelimit_backend.lower() == "redis" and not _redis_failed:
         try:
             return _get_redis_limiter().bucket(user_id)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - Redis 限流失败回退内存桶
             _redis_failed = True
             logger.warning("Redis 限流不可用（%s），回退内存令牌桶", exc)
     return buckets[user_id]

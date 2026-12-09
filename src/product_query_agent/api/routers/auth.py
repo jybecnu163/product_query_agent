@@ -1,8 +1,8 @@
 """认证路由：签发服务端 JWT。"""
 from fastapi import APIRouter, HTTPException, status
 
-from ..auth import LoginRequest, TokenResponse, authenticate, create_access_token
 from ...core.security import UserContext
+from ..auth import LoginRequest, TokenResponse, authenticate, create_access_token
 
 router = APIRouter()
 

@@ -1,6 +1,6 @@
 """Agent 调用编排：限流、写意图拦截、用户上下文、审计与流式事件。"""
 import time
-from typing import AsyncIterator, List, Optional
+from collections.abc import AsyncIterator
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -18,12 +18,12 @@ async def ask_async(
     question: str,
     user: UserContext,
     thread_id: str = "default",
-    prompt_version: Optional[str] = None,
+    prompt_version: str | None = None,
     verbose: bool = False,
 ) -> str:
     """异步执行一次对话（含限流、上下文、写意图拦截与日志）。"""
     start_ts = time.monotonic()
-    tools_used: List[str] = []
+    tools_used: list[str] = []
 
     if WRITE_INTENT_PATTERN.search(question):
         logger.warning("检测到写操作意图，已拦截 user=%s", user.user_id)
@@ -60,7 +60,7 @@ async def ask_async(
             for message in result["messages"]:
                 print(f"[{message.type}] {str(message.content)[:200]}")
         return answer
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - Agent 异常转为友好结果
         duration_ms = int((time.monotonic() - start_ts) * 1000)
         await log_query(
             thread_id, user.user_id, question, tools_used, duration_ms,
@@ -169,12 +169,12 @@ async def ask_stream_with_thinking(
                     output = output[:1500] + "...（已截断）"
                 yield {"type": "tool_end", "name": name, "output": output}
 
-            elif kind == "on_chain_end" and node in NODE_LABELS:
-                if name in NODE_LABELS or name == node:
-                    yield {"type": "node_end", "node": node}
+            elif kind == "on_chain_end" and node in NODE_LABELS and (
+                    name in NODE_LABELS or name == node):
+                yield {"type": "node_end", "node": node}
 
         yield {"type": "done"}
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - Agent 异常转为友好结果
         logger.exception("流式执行异常：%s", exc)
         yield {"type": "error", "content": str(exc)}
     finally:

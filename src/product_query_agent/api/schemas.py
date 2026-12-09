@@ -1,5 +1,4 @@
 """HTTP 请求模型。"""
-from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -18,14 +17,14 @@ class FeedbackRequest(BaseModel):
     question: str
     answer: str
     rating: int
-    comment: Optional[str] = None
-    tool_calls: List[str] = Field(default_factory=list)
-    prompt_version: Optional[str] = None
+    comment: str | None = None
+    tool_calls: list[str] = Field(default_factory=list)
+    prompt_version: str | None = None
 
 
 class FeedbackResponse(BaseModel):
     success: bool
-    message: Optional[str] = None
+    message: str | None = None
 
 
 class RebuildResponse(BaseModel):

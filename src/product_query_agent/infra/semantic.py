@@ -1,7 +1,6 @@
 """语义搜索引擎：sentence-transformers + 向量检索。"""
 import asyncio
 import time
-from typing import List, Optional
 
 import numpy as np
 from sqlalchemy import text
@@ -16,8 +15,8 @@ class ProductSemanticIndex:
 
     def __init__(self) -> None:
         self.model = None
-        self.products: List[dict] = []
-        self.vectors: Optional[np.ndarray] = None
+        self.products: list[dict] = []
+        self.vectors: np.ndarray | None = None
         self.last_rebuild: float = 0
         self._lock = asyncio.Lock()
 
@@ -69,10 +68,10 @@ class ProductSemanticIndex:
 
                 self.last_rebuild = time.time()
                 logger.info("语义索引重建完成：%s 个产品", len(self.products))
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - 索引重建失败保留旧索引
                 logger.exception("语义索引重建失败：%s", exc)
 
-    def search(self, query: str, top_k: int = 5) -> List[dict]:
+    def search(self, query: str, top_k: int = 5) -> list[dict]:
         """语义搜索，返回相似度最高的 top_k 个产品。"""
         if self.vectors is None or len(self.products) == 0:
             return []
@@ -99,5 +98,5 @@ async def semantic_rebuild_task() -> None:
         await asyncio.sleep(settings.semantic_rebuild_interval)
         try:
             await semantic_index.rebuild()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - 后台任务需持续运行
             logger.exception("语义重建任务异常：%s", exc)

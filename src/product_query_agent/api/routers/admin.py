@@ -24,7 +24,7 @@ async def admin_stats(days: int = 7) -> dict:
     try:
         return await get_admin_stats(days)
     except Exception as exc:
-        logger.exception("统计接口异常：%s", exc)
+        logger.exception("统计接口异常")
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 

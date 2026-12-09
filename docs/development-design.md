@@ -28,6 +28,7 @@ python main.py serve --port 8000     # 启动 HTTP 服务
 python main.py demo                  # 本地 Agent 演示
 python -m pytest -q                  # 运行测试
 python -m ruff check src tests       # 静态检查
+pre-commit install                   # 安装提交前钩子（可选）
 ```
 
 ## 2. 代码规范与分层约束

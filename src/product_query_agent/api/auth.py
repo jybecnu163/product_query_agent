@@ -5,7 +5,6 @@
 import json
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import List
 
 import jwt
 from fastapi import Depends, HTTPException, Request, status
@@ -22,7 +21,7 @@ class DemoUser(BaseModel):
     user_id: str
     password: str
     role: str = "user"
-    allowed_prefixes: List[str] = Field(default_factory=list)
+    allowed_prefixes: list[str] = Field(default_factory=list)
 
 
 class LoginRequest(BaseModel):

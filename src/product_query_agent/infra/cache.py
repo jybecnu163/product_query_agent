@@ -2,7 +2,7 @@
 import asyncio
 import hashlib
 import time
-from typing import Any, Optional
+from typing import Any
 
 from ..core.config import settings
 from ..core.logging import logger
@@ -11,7 +11,7 @@ from ..core.logging import logger
 class CacheBackend:
     """缓存后端抽象接口。"""
 
-    async def get(self, key: str) -> Optional[str]: ...
+    async def get(self, key: str) -> str | None: ...
 
     async def set(self, key: str, value: str, ttl: int) -> None: ...
 
@@ -32,7 +32,7 @@ class RedisCache(CacheBackend):
             socket_timeout=1,
         )
 
-    async def get(self, key: str) -> Optional[str]:
+    async def get(self, key: str) -> str | None:
         return await self._client.get(key)
 
     async def set(self, key: str, value: str, ttl: int) -> None:
@@ -49,7 +49,7 @@ class MemoryCache(CacheBackend):
         self._store: dict[str, tuple[str, float]] = {}
         self._lock = asyncio.Lock()
 
-    async def get(self, key: str) -> Optional[str]:
+    async def get(self, key: str) -> str | None:
         async with self._lock:
             entry = self._store.get(key)
             if not entry:
@@ -70,7 +70,7 @@ class MemoryCache(CacheBackend):
 
 
 _cache_lock = asyncio.Lock()
-_cache: Optional[CacheBackend] = None
+_cache: CacheBackend | None = None
 
 
 async def get_cache() -> CacheBackend:
@@ -92,7 +92,7 @@ async def get_cache() -> CacheBackend:
                 logger.info("Redis 缓存已连接：%s", settings.redis_url)
             else:
                 await redis_cache.close()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - Redis 探测失败回退内存
             logger.warning("Redis 连接失败（%s），使用内存缓存", exc)
 
         return _cache

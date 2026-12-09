@@ -43,7 +43,7 @@ async def chat_stream(
                 yield f"data: {safe_chunk}\n\n"
             yield "data: [DONE]\n\n"
         except Exception as exc:
-            logger.exception("SSE 流式错误：%s", exc)
+            logger.exception("SSE 流式错误")
             yield f"data: [ERROR] {exc}\n\n"
 
     return StreamingResponse(generate(), media_type="text/event-stream", headers=SSE_HEADERS)
@@ -60,7 +60,7 @@ async def chat_stream_thinking(
             ):
                 yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
         except Exception as exc:
-            logger.exception("SSE 思考流错误：%s", exc)
+            logger.exception("SSE 思考流错误")
             error = json.dumps({"type": "error", "content": str(exc)}, ensure_ascii=False)
             yield f"data: {error}\n\n"
 

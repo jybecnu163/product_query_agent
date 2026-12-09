@@ -10,7 +10,7 @@
 | 测试基线 | `python -m pytest -q` | `31 passed`，1 条来自依赖的弃用警告 |
 | 语法编译 | `python -m compileall -q src tests` | 通过，无语法错误 |
 | 应用可导入 | `python -c "... from product_query_agent.api.app import app ..."` | 成功；应用注册 5 个路由模块 |
-| 静态检查 | `python -m ruff check src tests` | **55 个问题**，其中 31 个可自动修复 |
+| 静态检查 | `python -m ruff check src tests` | 初始 55 个问题；T06 后 `All checks passed!` |
 | 测试覆盖率 | `python -m pytest --cov=src/product_query_agent --cov-report=term-missing` | **48%**（1049 语句，547 未覆盖） |
 | 待办标记扫描 | 搜索 `TODO/FIXME/XXX/HACK/NotImplemented` | 1 处明确 TODO（库存通知渠道） |
 | 进程内状态扫描 | 搜索 `MemorySaver/defaultdict/_prompt_cache/_notified/lru_cache` | 6 类进程内状态 |
@@ -27,6 +27,8 @@
 - 已有 58 个单元测试，覆盖配置、认证、权限、缓存、Prompt TTL、会话 Checkpointer、Redis 限流、指标、SQL 校验与基础 API。
 
 ### 2.2 静态检查明细（Ruff）
+
+> 以下为初始检测快照；T06 完成后已全部清零。
 
 | 规则 | 数量 | 含义 | 影响 |
 | --- | ---: | --- | --- |
@@ -80,7 +82,7 @@
 
 ### 3.3 工程质量
 
-- 静态检查 55 项未清零，CI 中尚未接入 `ruff` / `pytest` / 覆盖率门槛。
+- 静态检查已清零并配置 pre-commit（T06）；CI 中尚未接入 `ruff` / `pytest` / 覆盖率门槛。
 - 无数据库迁移工具，表结构变更依赖手工执行 `sql/schema.sql`。
 - 无容器化与部署清单，无健康检查与优雅停机验证。
 - 无统一错误响应模型；`HTTPException(500)` 直接把异常文本返回给客户端。

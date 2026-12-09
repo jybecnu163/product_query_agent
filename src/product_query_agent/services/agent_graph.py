@@ -4,11 +4,12 @@
 """
 import json
 import re
+from typing import Annotated
 
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
-from typing_extensions import Annotated, TypedDict
+from typing_extensions import TypedDict
 
 from ..core.config import settings
 from ..core.constants import DECOMPOSE_PROMPT, SYSTEM_PROMPT
@@ -111,7 +112,7 @@ async def decompose_node(state: ProductQueryState) -> dict:
                 "query": query,
                 "result": json.loads(await run_flexible_query(query, get_current_user())),
             })
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - 子查询异常转为结果项
             results.append({"query": query, "error": str(exc)})
 
     return {"messages": [SystemMessage(content=(

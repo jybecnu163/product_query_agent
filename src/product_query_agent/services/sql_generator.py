@@ -188,7 +188,7 @@ async def run_flexible_query(question: str, user: UserContext | None = None) -> 
 
     try:
         data = await execute_readonly_sql(sql_text)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - SQL 执行错误转为工具结果返回
         logger.exception("flexible_query 执行失败：%s", sql_text)
         return json.dumps({"error": str(exc), "sql": sql_text}, ensure_ascii=False)
 

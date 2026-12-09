@@ -1,6 +1,5 @@
 """Prompt 版本数据访问，带 TTL 缓存。"""
 import time
-from typing import Optional
 
 from sqlalchemy import text
 
@@ -21,7 +20,7 @@ def clear_prompt_cache(version: str | None = None) -> None:
         _prompt_cache.pop(version, None)
 
 
-async def get_prompt(version: Optional[str] = None) -> str:
+async def get_prompt(version: str | None = None) -> str:
     """按版本号获取 prompt（内存 TTL → 数据库 → 兜底）。"""
     version = version or settings.default_prompt_version
     now = time.monotonic()
@@ -38,7 +37,7 @@ async def get_prompt(version: Optional[str] = None) -> str:
             )
             row = result.fetchone()
             content = row[0] if row else None
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - Prompt 读取失败使用兜底内容
         logger.warning("读取 prompt 版本失败：%s", exc)
 
     if not content:

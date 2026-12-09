@@ -5,7 +5,6 @@
 """
 import contextvars
 from dataclasses import dataclass, field
-from typing import List, Optional
 
 
 @dataclass
@@ -14,7 +13,7 @@ class UserContext:
 
     user_id: str
     role: str = "user"
-    allowed_prefixes: List[str] = field(default_factory=list)
+    allowed_prefixes: list[str] = field(default_factory=list)
 
     def can_access(self, product_name: str) -> bool:
         """判断当前用户是否可访问指定产品。"""
@@ -25,7 +24,7 @@ class UserContext:
         return any(product_name.startswith(p) for p in self.allowed_prefixes)
 
 
-current_user: contextvars.ContextVar[Optional[UserContext]] = contextvars.ContextVar(
+current_user: contextvars.ContextVar[UserContext | None] = contextvars.ContextVar(
     "current_user", default=None
 )
 

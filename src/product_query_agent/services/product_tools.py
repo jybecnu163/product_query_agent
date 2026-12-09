@@ -5,7 +5,6 @@
 """
 import json
 import time
-from typing import List
 
 from langchain_core.tools import tool
 
@@ -104,7 +103,7 @@ async def query_products_batch(names: str) -> str:
 
 
 @tool
-async def compare_products(names: List[str]) -> str:
+async def compare_products(names: list[str]) -> str:
     """对比多个产品的库存和价格，找出最便宜和库存最多的产品。
 
     Args:

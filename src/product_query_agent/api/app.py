@@ -42,15 +42,15 @@ async def lifespan(app: FastAPI):
                 pass
         try:
             await close_cache()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - 资源清理失败不阻断后续释放
             logger.warning("关闭缓存失败：%s", exc)
         try:
             await close_checkpointer()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - 资源清理失败不阻断后续释放
             logger.warning("关闭 Checkpointer 失败：%s", exc)
         try:
             await close_ratelimit()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - 资源清理失败不阻断后续释放
             logger.warning("关闭限流客户端失败：%s", exc)
         await dispose_engine()
         logger.info("资源已清理")

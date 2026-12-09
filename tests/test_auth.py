@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock
 
 import jwt
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from product_query_agent.api import app as app_module
@@ -72,7 +73,7 @@ def test_expired_token_is_rejected():
         "exp": datetime.now(timezone.utc) - timedelta(minutes=1),
     }
     token = jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
-    with pytest.raises(Exception):
+    with pytest.raises(HTTPException):
         decode_access_token(token)
 
 
@@ -82,7 +83,7 @@ def test_token_signed_with_other_secret_is_rejected():
         "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
     }
     token = jwt.encode(payload, "another-secret-for-negative-test-32b", algorithm="HS256")
-    with pytest.raises(Exception):
+    with pytest.raises(HTTPException):
         decode_access_token(token)
 
 

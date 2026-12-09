@@ -62,7 +62,7 @@ class Metrics:
             logger.info("Prometheus 指标服务已启动，端口 %s", settings.prometheus_port)
         except ImportError:
             logger.warning("prometheus_client 未安装，使用内存统计")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - 指标导出失败回退内存统计
             logger.warning("Prometheus 初始化失败（%s），使用内存统计", exc)
 
     def record_query(self, status: str, duration: float = 0.0) -> None:
