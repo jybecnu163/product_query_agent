@@ -65,6 +65,7 @@ class Settings(BaseSettings):
     semantic_model: str = "all-MiniLM-L6-v2"
     semantic_rebuild_interval: int = 300
     semantic_min_score: float = 0.3
+    semantic_index_path: str = "data/semantic_index.npz"
 
     # Prompt / 会话
     default_prompt_version: str = "v1"

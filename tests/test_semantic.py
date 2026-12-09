@@ -10,12 +10,13 @@ from product_query_agent.infra.semantic import ProductSemanticIndex
 
 
 class FakeModel:
+    encode_calls = 0
+
     def __init__(self, name):
         self.name = name
-        self.calls = 0
 
     def encode(self, texts, normalize_embeddings, show_progress_bar):
-        self.calls += 1
+        FakeModel.encode_calls += 1
         if len(texts) == 1 and isinstance(texts[0], str) and " " not in texts[0]:
             return np.array([[1.0, 0.0]])
         return np.array([[1.0, 0.0], [0.0, 1.0]])
@@ -48,11 +49,15 @@ class FakeEngine:
 
 
 @pytest.fixture(autouse=True)
-def fake_sentence_transformer(monkeypatch):
+def fake_sentence_transformer(monkeypatch, tmp_path):
     fake_module = SimpleNamespace(SentenceTransformer=FakeModel)
     monkeypatch.setitem(sys.modules, "sentence_transformers", fake_module)
     monkeypatch.setattr(semantic_module, "get_engine", lambda: FakeEngine())
     monkeypatch.setattr(semantic_module.settings, "semantic_min_score", 0.0)
+    monkeypatch.setattr(
+        semantic_module.settings, "semantic_index_path", str(tmp_path / "index.npz")
+    )
+    FakeModel.encode_calls = 0
 
 
 def test_make_text_contains_price_and_stock():
@@ -72,6 +77,21 @@ async def test_rebuild_and_search():
     assert len(results) == 2
     assert results[0]["name"] == "MacBook Pro"
     assert results[0]["score"] > results[1]["score"]
+
+
+async def test_rebuild_reuses_persisted_index():
+    first = ProductSemanticIndex()
+    await first.rebuild()
+    assert FakeModel.encode_calls == 1
+    assert first.index_path.exists()
+
+    second = ProductSemanticIndex()
+    await second.rebuild()
+    assert FakeModel.encode_calls == 1
+    assert len(second.products) == 2
+
+    await second.rebuild(force=True)
+    assert FakeModel.encode_calls == 2
 
 
 async def test_search_returns_empty_without_index():
