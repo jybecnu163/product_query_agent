@@ -59,7 +59,7 @@ python -m ruff check src tests       # 静态检查
 | 分组          | 字段                                                                         |
 |-------------|----------------------------------------------------------------------------|
 | 数据库         | `db_url`、`db_pool_size`、`db_max_overflow`                                  |
-| 缓存          | `redis_url`、`cache_ttl`                                                    |
+| 缓存 / 会话   | `redis_url`、`cache_ttl`、`checkpointer_backend`                            |
 | 限流          | `rate_limit_rps`、`rate_limit_burst`                                        |
 | 后台任务        | `low_stock_threshold`、`stock_monitor_interval`、`semantic_rebuild_interval` |
 | LLM         | `ollama_host`、`ollama_port`、`ollama_model`                                 |
@@ -104,6 +104,7 @@ python -m ruff check src tests       # 静态检查
 
 - `database.py`：`get_engine()` 懒加载 `AsyncEngine`，注册 `before_cursor_execute` / `after_cursor_execute` 钩子记录耗时与用户；`dispose_engine()` 释放连接池。
 - `cache.py`：`CacheBackend` 抽象、`RedisCache`、`MemoryCache`、`get_cache()`（懒加载 + 双重检查 + Redis 健康检查）、`close_cache()`、`make_cache_key()`。
+- `checkpointer.py`：`build_checkpointer()` / `setup_checkpointer()` / `close_checkpointer()`，按 `checkpointer_backend` 选择内存或 Redis 会话存储。
 - `ratelimit.py`：`TokenBucket.acquire()`，`buckets` 按用户分桶，`get_bucket()` 为统一入口。
 - `metrics.py`：`MemoryMetrics`、`Metrics` 门面、`metrics` 单例；提供 `record_query/record_cache/record_rate_limited/record_permission_denied/change_active_requests/snapshot`。
 - `llm.py`：`raw_llm = ChatOllama(model=..., base_url=..., temperature=0)`。
@@ -195,6 +196,7 @@ SSE 公共响应头：`Cache-Control: no-cache`、`Connection: keep-alive`、`X-
 | 文件                      | 覆盖点                          |
 |-------------------------|------------------------------|
 | `test_config.py`        | `.env` 加载、`DB_URL` 必填、环境变量覆盖 |
+| `test_checkpointer.py`  | 内存/Redis 后端切换与生命周期            |
 | `test_security.py`      | 角色与前缀权限、匿名上下文                |
 | `test_sql_generator.py` | 类别过滤、合法/危险 SQL 校验            |
 | `test_cache.py`         | 内存缓存读写、过期、缓存键                |
@@ -228,7 +230,7 @@ SSE 公共响应头：`Cache-Control: no-cache`、`Connection: keep-alive`、`X-
 
 ### 10.3 切换共享会话/限流
 
-- 会话：将 `agent_graph.build_graph()` 的 `MemorySaver()` 替换为 Redis/DB Checkpointer。
+- 会话：设置 `CHECKPOINTER_BACKEND=redis`，由 `infra.checkpointer` 工厂注入 `AsyncRedisSaver`。
 - 限流：`infra/ratelimit.py` 的 `get_bucket()` 改为基于 Redis 的原子令牌桶。
 - 缓存：确保 `REDIS_URL` 可用；否则会静默回退内存，多实例行为不一致。
 
@@ -245,7 +247,7 @@ SSE 公共响应头：`Cache-Control: no-cache`、`Connection: keep-alive`、`X-
 |-------------------------------------------|--------------------------------------------------------------|----------------------------|
 | 开发用 JWT 密钥与演示用户需替换                        | `core/config.py`、`api/auth.py`                               | 接入企业身份系统与强随机密钥      |
 | 生产环境尚未配置只读数据库账号 | `sql/schema.sql`、`DB_URL`                                   | 使用最小权限账号，密码从密钥管理注入      |
-| 会话、限流、指标、Prompt 缓存、向量索引均为进程内状态            | `services/agent_graph.py`、`infra/*`、`repositories/prompt.py` | 多实例部署前迁移到共享存储              |
+| 限流、指标、Prompt 缓存、向量索引仍为进程内状态；会话默认内存    | `infra/*`、`repositories/prompt.py`                            | 多实例部署前配置 Redis 后端             |
 | 语义索引冷启动需加载模型并查全表                          | `infra/semantic.py`                                          | 预构建向量、异步预热或独立服务            |
 | `decompose_node` 已实现但未注册                  | `services/agent_graph.py`                                    | 评估收益后在 `build_graph()` 中启用 |
 | 缓存关闭早期遗漏                                  | 已在 `api/app.py` lifespan 中补充 `close_cache()`                 | 保持资源回收逻辑随生命周期测试覆盖          |

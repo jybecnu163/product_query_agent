@@ -6,7 +6,6 @@ import json
 import re
 
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
-from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from typing_extensions import Annotated, TypedDict
@@ -15,6 +14,7 @@ from ..core.config import settings
 from ..core.constants import DECOMPOSE_PROMPT, SYSTEM_PROMPT
 from ..core.logging import logger
 from ..core.security import get_current_user
+from ..infra.checkpointer import build_checkpointer
 from ..infra.llm import raw_llm
 from .product_tools import tools, tools_by_name
 from .sql_generator import run_flexible_query
@@ -130,7 +130,7 @@ def build_graph():
     workflow.add_edge("summarize", "agent")
     workflow.add_conditional_edges("agent", should_continue, {"tools": "tools", "end": END})
     workflow.add_edge("tools", "agent")
-    return workflow.compile(checkpointer=MemorySaver())
+    return workflow.compile(checkpointer=build_checkpointer())
 
 
 graph = build_graph()

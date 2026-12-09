@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     cache_ttl: int = 60
 
+    # 会话 Checkpointer：memory 或 redis
+    checkpointer_backend: str = "memory"
+
     # 限流
     rate_limit_rps: float = 5
     rate_limit_burst: int = 10

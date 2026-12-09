@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from .. import __version__
 from ..core.logging import logger
 from ..infra.cache import close_cache
+from ..infra.checkpointer import close_checkpointer, setup_checkpointer
 from ..infra.database import dispose_engine
 from ..infra.metrics import metrics
 from ..infra.semantic import semantic_index
@@ -22,6 +23,7 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 async def lifespan(app: FastAPI):
     logger.info("应用启动")
     metrics.setup()
+    await setup_checkpointer()
 
     background = [
         asyncio.create_task(stock_monitor_task()),
@@ -41,6 +43,10 @@ async def lifespan(app: FastAPI):
             await close_cache()
         except Exception as exc:
             logger.warning("关闭缓存失败：%s", exc)
+        try:
+            await close_checkpointer()
+        except Exception as exc:
+            logger.warning("关闭 Checkpointer 失败：%s", exc)
         await dispose_engine()
         logger.info("资源已清理")
 

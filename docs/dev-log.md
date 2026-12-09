@@ -37,3 +37,16 @@
   - 危险 SQL、多语句、`INTO OUTFILE`、缺少有效期条件的 SQL 均被拒绝。
 - **验证命令**：`python -m pytest -q` → `47 passed`
 
+## T03 会话状态迁移到共享 Checkpointer（2026-12-09）
+
+- **状态**：完成
+- **目标**：多实例部署时同一 `thread_id` 可延续多轮对话。
+- **改动摘要**：
+  - 新增 `infra/checkpointer.py`：`build_checkpointer()` / `setup_checkpointer()` / `close_checkpointer()`。
+  - 默认 `memory` 后端；`CHECKPOINTER_BACKEND=redis` 时使用 `AsyncRedisSaver(redis_url=REDIS_URL)`。
+  - `services/agent_graph.py` 改用工厂创建 Checkpointer；`api/app.py` 在 lifespan 中初始化与释放。
+  - `pyproject.toml` 增加 `langgraph-checkpoint-redis>=0.6`；`.env.example` / `.env` 增加 `CHECKPOINTER_BACKEND`。
+- **验收结果**：内存后端保持原有行为；Redis 后端的 setup/close 生命周期被测试覆盖；依赖缺失或未知后端回退内存并告警。
+- **验证命令**：`python -m pytest -q` → `50 passed`
+- **注意**：真正的跨实例会话延续需在有 Redis 的环境将 `CHECKPOINTER_BACKEND` 设为 `redis` 后手工验证。
+

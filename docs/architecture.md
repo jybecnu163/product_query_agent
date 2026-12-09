@@ -86,11 +86,12 @@ product_query_agent/
 | 安全上下文 | `UserContext`、`current_user` | `ContextVar` 让工具函数无需改变签名即可获得当前用户 |
 | 数据库 | `get_engine()`、`dispose_engine()` | 懒加载异步引擎；注册 SQL 前后钩子记录耗时与用户 |
 | 缓存 | `get_cache()`、`close_cache()` | Redis 优先，健康检查失败回退内存 TTL |
+| 会话 Checkpointer | `build_checkpointer()`、`setup_checkpointer()` | `memory` / `redis` 可切换，多实例共享会话 |
 | 限流 | `TokenBucket`、`get_bucket()` | 按 `user_id` 分桶，令牌不足直接拒绝 |
 | 指标 | `Metrics`、`metrics` | Prometheus 可用则暴露指标，否则内存统计；`GET /metrics` 返回快照 |
 | LLM | `raw_llm` | `ChatOllama` 裸模型，工具绑定在图层完成以避免循环依赖 |
 | 语义索引 | `ProductSemanticIndex`、`semantic_index` | 惰性加载 `sentence-transformers`，启动时与定时重建向量 |
-| Agent 图 | `graph`、`build_graph()` | `START → summarize → agent ⇄ tools → END`，使用 `MemorySaver` |
+| Agent 图 | `graph`、`build_graph()` | `START → summarize → agent ⇄ tools → END`，Checkpointer 由 `infra.checkpointer` 工厂提供 |
 | 工具集 | `tools`、`tools_by_name` | 单产品、批量、对比、灵活查询、语义搜索 |
 | 调用编排 | `ask_async()`、`ask_stream()`、`ask_stream_with_thinking()` | 写意图拦截、限流、Prompt、图调用、审计、事件流 |
 | 应用装配 | `create_app()`、`lifespan()` | 应用工厂、静态挂载、后台任务与资源回收 |
@@ -196,7 +197,7 @@ sequenceDiagram
 | --- | --- | --- |
 | 产品/日志/反馈/Prompt | MySQL | 共享 |
 | 查询结果缓存 | Redis（不可用时内存） | Redis 共享；回退内存时不一致 |
-| 会话状态 | `MemorySaver`（进程内） | 不共享，需换 Redis/DB Checkpointer |
+| 会话状态 | `memory`（默认）或 `redis` Checkpointer | 需设置 `CHECKPOINTER_BACKEND=redis` 才共享 |
 | 限流桶 | 进程内字典 | 不共享，需换 Redis 令牌桶 |
 | 指标 | Prometheus 或进程内内存 | 内存模式不共享 |
 | Prompt 版本缓存 | 进程内字典 | 不共享，需加 TTL/广播失效 |
@@ -244,7 +245,7 @@ graph LR
 
 单机开发可直接 `python main.py serve`。多实例部署前需解决：
 
-- 将 `MemorySaver` 替换为共享 Checkpointer（Redis / DB）。
+- 设置 `CHECKPOINTER_BACKEND=redis`，使用共享 Checkpointer。
 - 将限流桶、指标、Prompt 缓存、语义索引、告警去重迁移到共享存储。
 - 替换开发用 `JWT_SECRET` 与 `DEMO_USERS`，接入企业统一身份系统。
 - 为 NL2SQL 账号配置最小权限，并在生产环境使用只读数据库账号。
