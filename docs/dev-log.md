@@ -61,3 +61,14 @@
 - **验收结果**：内存后端行为不变；Redis 后端返回共享桶；Redis 失败回退内存；关闭时释放客户端。
 - **验证命令**：`python -m pytest -q` → `53 passed`
 
+## T05 Prompt 缓存失效与缓存一致性（2026-12-09）
+
+- **状态**：完成
+- **目标**：Prompt 版本更新后可在 TTL 内生效，并补齐缓存关闭覆盖。
+- **改动摘要**：
+  - `repositories/prompt.py` 的 `_prompt_cache` 改为 `(content, expires_at)`，TTL 由 `PROMPT_CACHE_TTL` 控制（默认 300 秒）。
+  - 新增 `clear_prompt_cache()` 供测试/运维主动失效。
+  - `.env.example` / `.env` 增加 `PROMPT_CACHE_TTL`。
+- **验收结果**：缓存命中、TTL 过期重读、缺失兜底、主动清空均被测试覆盖；`close_cache()` 关闭路径也被覆盖。
+- **验证命令**：`python -m pytest -q` → `58 passed`
+

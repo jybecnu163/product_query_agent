@@ -65,7 +65,7 @@ python -m ruff check src tests       # 静态检查
 | LLM         | `ollama_host`、`ollama_port`、`ollama_model`                                 |
 | 指标          | `enable_prometheus`、`prometheus_port`                                      |
 | 语义搜索        | `semantic_model`、`semantic_min_score`                                      |
-| Prompt / 会话 | `default_prompt_version`、`summarize_threshold`、`keep_recent`               |
+| Prompt / 会话 | `default_prompt_version`、`prompt_cache_ttl`、`summarize_threshold`、`keep_recent` |
 | 认证 | `jwt_secret`、`jwt_algorithm`、`access_token_ttl_minutes`、`demo_users` |
 | 日志 / 模型下载   | `log_level`、`hf_endpoint`、`hf_offline`                                     |
 
@@ -113,7 +113,7 @@ python -m ruff check src tests       # 静态检查
 ### 5.3 repositories
 
 - `product.py`：`fetch_active_products()`、`execute_readonly_sql()`、`fetch_low_stock_products()`、`safe_fetch_active_products()`。
-- `prompt.py`：`get_prompt()`（内存 → `prompt_version` 表 → 兜底）、`list_prompts()`。
+- `prompt.py`：`get_prompt()`（内存 TTL → `prompt_version` 表 → 兜底）、`clear_prompt_cache()`、`list_prompts()`。
 - `query_log.py`：`log_query()`、`record_feedback()`；失败只记录告警，不影响主流程。
 - `stats.py`：`get_admin_stats()`，聚合查询趋势、热门问题、工具使用、反馈与差评。
 
@@ -197,6 +197,7 @@ SSE 公共响应头：`Cache-Control: no-cache`、`Connection: keep-alive`、`X-
 |-------------------------|------------------------------|
 | `test_config.py`        | `.env` 加载、`DB_URL` 必填、环境变量覆盖 |
 | `test_checkpointer.py`  | 内存/Redis 后端切换与生命周期            |
+| `test_prompt.py`        | Prompt TTL 缓存、过期重读与兜底          |
 | `test_security.py`      | 角色与前缀权限、匿名上下文                |
 | `test_sql_generator.py` | 类别过滤、合法/危险 SQL 校验            |
 | `test_cache.py`         | 内存缓存读写、过期、缓存键                |

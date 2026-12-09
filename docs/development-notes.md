@@ -24,7 +24,7 @@
 - FastAPI 应用工厂 + lifespan：启动 Prometheus、后台任务、语义索引；关闭时取消任务、关闭缓存、释放连接池。
 - Agent 具备写意图前置拦截、按用户限流、`ContextVar` 权限过滤、NL2SQL 只读校验、审计日志。
 - 前端已从内联 HTML 拆分为 Jinja2 模板与独立 CSS/JS，SSE 普通流与思考流均可工作。
-- 已有 53 个单元测试，覆盖配置、认证、权限、缓存、会话 Checkpointer、Redis 限流、指标、SQL 校验与基础 API。
+- 已有 58 个单元测试，覆盖配置、认证、权限、缓存、Prompt TTL、会话 Checkpointer、Redis 限流、指标、SQL 校验与基础 API。
 
 ### 2.2 静态检查明细（Ruff）
 

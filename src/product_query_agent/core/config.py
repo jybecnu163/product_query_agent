@@ -64,6 +64,7 @@ class Settings(BaseSettings):
 
     # Prompt / 会话
     default_prompt_version: str = "v1"
+    prompt_cache_ttl: int = 300
     summarize_threshold: int = 20
     keep_recent: int = 6
 

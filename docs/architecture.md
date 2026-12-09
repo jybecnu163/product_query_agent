@@ -200,7 +200,7 @@ sequenceDiagram
 | 会话状态 | `memory`（默认）或 `redis` Checkpointer | 需设置 `CHECKPOINTER_BACKEND=redis` 才共享 |
 | 限流桶 | `memory` 默认 / `redis` 可切换（T04） | 需设置 `RATELIMIT_BACKEND=redis` 才共享 |
 | 指标 | Prometheus 或进程内内存 | 内存模式不共享 |
-| Prompt 版本缓存 | 进程内字典 | 不共享，需加 TTL/广播失效 |
+| Prompt 版本缓存 | 进程内字典 + TTL（T05） | 不共享，TTL 到期后自然生效 |
 | 语义向量 | 进程内内存 | 不共享，每实例独立重建 |
 | 低库存告警去重 | 进程内集合 | 不共享，可能重复告警 |
 

@@ -1,5 +1,6 @@
-"""Prompt 版本数据访问。"""
-from typing import Dict, Optional
+"""Prompt 版本数据访问，带 TTL 缓存。"""
+import time
+from typing import Optional
 
 from sqlalchemy import text
 
@@ -8,14 +9,25 @@ from ..core.constants import FALLBACK_SYSTEM_PROMPT
 from ..core.logging import logger
 from ..infra.database import get_engine
 
-_prompt_cache: Dict[str, str] = {}
+# version -> (content, expires_at)
+_prompt_cache: dict[str, tuple[str, float]] = {}
+
+
+def clear_prompt_cache(version: str | None = None) -> None:
+    """清空 Prompt 缓存；指定 version 时只清该版本。"""
+    if version is None:
+        _prompt_cache.clear()
+    else:
+        _prompt_cache.pop(version, None)
 
 
 async def get_prompt(version: Optional[str] = None) -> str:
-    """按版本号获取 prompt（内存 → 数据库 → 兜底）。"""
+    """按版本号获取 prompt（内存 TTL → 数据库 → 兜底）。"""
     version = version or settings.default_prompt_version
-    if version in _prompt_cache:
-        return _prompt_cache[version]
+    now = time.monotonic()
+    cached = _prompt_cache.get(version)
+    if cached is not None and cached[1] > now:
+        return cached[0]
 
     content = None
     try:
@@ -33,7 +45,7 @@ async def get_prompt(version: Optional[str] = None) -> str:
         content = FALLBACK_SYSTEM_PROMPT
         logger.warning("Prompt 版本 %s 不存在，使用兜底", version)
 
-    _prompt_cache[version] = content
+    _prompt_cache[version] = (content, now + settings.prompt_cache_ttl)
     return content
 
 
