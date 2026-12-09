@@ -24,7 +24,7 @@
 - FastAPI 应用工厂 + lifespan：启动 Prometheus、后台任务、语义索引；关闭时取消任务、关闭缓存、释放连接池。
 - Agent 具备写意图前置拦截、按用户限流、`ContextVar` 权限过滤、NL2SQL 只读校验、审计日志。
 - 前端已从内联 HTML 拆分为 Jinja2 模板与独立 CSS/JS，SSE 普通流与思考流均可工作。
-- 已有 31 个单元测试，覆盖配置、权限、缓存、限流、指标、SQL 校验与基础 API。
+- 已有 47 个单元测试，覆盖配置、认证、权限、缓存、限流、指标、SQL 校验与基础 API。
 
 ### 2.2 静态检查明细（Ruff）
 
@@ -63,8 +63,8 @@
 ### 3.1 安全与正确性（最高优先级）
 
 1. **认证（T01 已解决）**：已改为服务端 JWT，`X-User-Id` 被忽略，`ChatRequest` 不再携带角色/前缀，管理路由要求 `admin`。剩余风险是开发用 `JWT_SECRET` 与 `DEMO_USERS` 必须在生产替换。
-2. **`flexible_query` 缺少权限过滤**：`query_active_product` 与 `semantic_search_products` 做了前缀过滤，但 NL2SQL 链路直接执行生成的 SQL，未注入服务端权限条件。
-3. **SQL 校验仍是正则白名单**：`validate_readonly_sql()` 只检查非空、无分号、无危险词、以 `SELECT` 开头；不校验是否包含有效时间条件，也不防御复杂表达式绕过。生产环境尚未强制只读数据库账号。
+2. **`flexible_query` 权限过滤（T02 已解决）**：服务端按 `allowed_prefixes` 注入 `name LIKE '前缀%'` 条件，无前缀用户注入 `1 = 0`。
+3. **SQL 校验（T02 已加固）**：改用 `sqlglot` AST 校验，拒绝写操作节点、`SELECT ... INTO`、危险函数与多语句，并要求有效期条件。生产环境仍需配置只读数据库账号。
 4. **审计写入失败静默**：`log_query()` 只记 warning，看板数据可能缺失且无告警。
 
 ### 3.2 状态与水平扩展

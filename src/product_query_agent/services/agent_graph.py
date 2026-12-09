@@ -14,6 +14,7 @@ from typing_extensions import Annotated, TypedDict
 from ..core.config import settings
 from ..core.constants import DECOMPOSE_PROMPT, SYSTEM_PROMPT
 from ..core.logging import logger
+from ..core.security import get_current_user
 from ..infra.llm import raw_llm
 from .product_tools import tools, tools_by_name
 from .sql_generator import run_flexible_query
@@ -106,7 +107,10 @@ async def decompose_node(state: ProductQueryState) -> dict:
     results = []
     for query in sub_queries[:5]:
         try:
-            results.append({"query": query, "result": json.loads(await run_flexible_query(query))})
+            results.append({
+                "query": query,
+                "result": json.loads(await run_flexible_query(query, get_current_user())),
+            })
         except Exception as exc:
             results.append({"query": query, "error": str(exc)})
 

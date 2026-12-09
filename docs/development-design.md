@@ -120,9 +120,10 @@ python -m ruff check src tests       # 静态检查
 
 - `sql_generator.py`
   - `build_name_filter(question)`：把“手机/电脑”等类别词转成 `name LIKE` 条件。
-  - `generate_sql(question)`：调用 LLM 生成 SQL，清理 Markdown 围栏，强制类别过滤。
-  - `validate_readonly_sql(sql)`：非空、无分号、无危险关键字、必须以 `SELECT` 开头。
-  - `run_flexible_query(question)`：生成 → 校验 → 执行 → JSON 结果。
+  - `generate_sql(question, user)`：调用 LLM 生成 SQL，清理围栏，强制类别过滤并注入服务端权限条件。
+  - `apply_permission_filter(sql, user)`：按 `allowed_prefixes` 注入 `name LIKE '前缀%'`；无前缀用户注入 `1 = 0`。
+  - `validate_readonly_sql(sql)`：用 `sqlglot` AST 校验单条 `SELECT`，拒绝写操作节点、`INTO`、危险函数与缺少有效期条件的 SQL。
+  - `run_flexible_query(question, user)`：生成 → 校验 → 执行 → JSON 结果。
 - `product_tools.py`
   - `query_active_product`：缓存 → 数据库 → 权限过滤 → 回写缓存 → 指标/审计。
   - `query_products_batch` / `compare_products`：复用单产品查询。
@@ -243,8 +244,7 @@ SSE 公共响应头：`Cache-Control: no-cache`、`Connection: keep-alive`、`X-
 | 问题                                        | 位置                                                           | 建议                         |
 |-------------------------------------------|--------------------------------------------------------------|----------------------------|
 | 开发用 JWT 密钥与演示用户需替换                        | `core/config.py`、`api/auth.py`                               | 接入企业身份系统与强随机密钥      |
-| `flexible_query` 未做 `allowed_prefixes` 过滤 | `services/sql_generator.py` → `repositories/product.py`      | 在 SQL 生成时注入服务端权限条件         |
-| SQL 校验不强制有效时间条件                           | `services/sql_generator.py`                                  | 改用 SQL 解析器白名单，并强制时间条件      |
+| 生产环境尚未配置只读数据库账号 | `sql/schema.sql`、`DB_URL`                                   | 使用最小权限账号，密码从密钥管理注入      |
 | 会话、限流、指标、Prompt 缓存、向量索引均为进程内状态            | `services/agent_graph.py`、`infra/*`、`repositories/prompt.py` | 多实例部署前迁移到共享存储              |
 | 语义索引冷启动需加载模型并查全表                          | `infra/semantic.py`                                          | 预构建向量、异步预热或独立服务            |
 | `decompose_node` 已实现但未注册                  | `services/agent_graph.py`                                    | 评估收益后在 `build_graph()` 中启用 |

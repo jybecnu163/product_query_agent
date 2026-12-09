@@ -217,7 +217,7 @@ sequenceDiagram
 ## 8. 安全架构
 
 1. **写意图前置拦截**：`core.constants.WRITE_INTENT_PATTERN` 在调用 LLM 前拦截修改/删除类请求，避免幻觉与无谓调用。
-2. **SQL 只读白名单**：`services.sql_generator.validate_readonly_sql()` 禁止多语句、危险关键字与非 `SELECT` 语句。
+2. **SQL 只读白名单**：`services.sql_generator.validate_readonly_sql()` 使用 `sqlglot` AST 校验，禁止多语句、写操作节点、`SELECT ... INTO`、危险函数，并强制有效期条件；`apply_permission_filter()` 在服务端注入用户前缀过滤。
 3. **权限过滤**：`UserContext.can_access()` 基于 `allowed_prefixes` 过滤产品；`admin` 角色拥有全权限。
 4. **审计留痕**：SQL 执行钩子、业务审计日志、`query_log` / `feedback` 表三层记录。
 5. **认证与授权**：身份由服务端 JWT 提供，`X-User-Id` 已被忽略，`role` / `allowed_prefixes` 不再由客户端提交；管理路由要求 `admin` 角色。生产环境必须替换 `JWT_SECRET` 并将 `DEMO_USERS` 接入真实用户系统。
@@ -247,4 +247,4 @@ graph LR
 - 将 `MemorySaver` 替换为共享 Checkpointer（Redis / DB）。
 - 将限流桶、指标、Prompt 缓存、语义索引、告警去重迁移到共享存储。
 - 替换开发用 `JWT_SECRET` 与 `DEMO_USERS`，接入企业统一身份系统。
-- 为 NL2SQL 账号配置最小权限，并补充 SQL 解析级校验（当前为正则白名单）。
+- 为 NL2SQL 账号配置最小权限，并在生产环境使用只读数据库账号。

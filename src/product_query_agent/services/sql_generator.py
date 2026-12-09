@@ -1,16 +1,22 @@
 """自然语言转只读 SQL 与执行。
 
-LLM 负责生成 SQL，安全边界由本模块统一校验：
-只允许单条 SELECT，禁止任何写操作关键字。
-生产环境仍强烈建议使用只读数据库账号。
+安全边界分三层：
+1. Prompt 约束 LLM 只生成单条 SELECT；
+2. `validate_readonly_sql()` 用 sqlglot 解析 AST 并拒绝写操作/危险导出；
+3. `apply_permission_filter()` 在服务端按用户前缀注入过滤条件。
+
+生产环境仍必须使用只读数据库账号作为最后一道防线。
 """
 import json
 import re
 
+import sqlglot
 from langchain_core.messages import HumanMessage
+from sqlglot import exp
 
 from ..core.constants import CATEGORY_MAP
 from ..core.logging import logger
+from ..core.security import UserContext, get_current_user
 from ..infra.llm import raw_llm
 from ..repositories.product import execute_readonly_sql
 
@@ -20,7 +26,7 @@ PRODUCT_SCHEMA = """表 product(id BIGINT, name VARCHAR, stock INT, price DECIMA
 NL2SQL_PROMPT = """你是 MySQL 专家。根据用户问题生成一条只读 SQL。
 
 表结构：{schema}
-{category_hint}
+{category_hint}{permission_hint}
 严格规则：
 - 只允许 SELECT
 - 必须加 WHERE start_time <= NOW() AND end_time >= NOW()
@@ -43,9 +49,14 @@ A: SELECT AVG(price) AS avg_price FROM product WHERE NOW() BETWEEN start_time AN
 SQL:"""
 
 DANGEROUS_SQL_PATTERN = re.compile(
-    r"\b(UPDATE|DELETE|DROP|INSERT|ALTER|TRUNCATE|CREATE|GRANT|REVOKE|CALL|EXEC)\b",
+    r"\b(UPDATE|DELETE|DROP|INSERT|ALTER|TRUNCATE|CREATE|GRANT|REVOKE|CALL|EXEC|SLEEP|BENCHMARK|LOAD_FILE)\b",
     re.IGNORECASE,
 )
+
+FORBIDDEN_NODE_TYPES = {
+    "Insert", "Update", "Delete", "Drop", "Create", "Alter",
+    "TruncateTable", "Command", "Grant", "Revoke", "Merge",
+}
 
 
 def build_name_filter(question: str) -> str | None:
@@ -60,20 +71,80 @@ def build_name_filter(question: str) -> str | None:
 
 
 def validate_readonly_sql(sql_text: str) -> str | None:
-    """校验 SQL 是否为安全的单条只读语句；返回错误原因或 None。"""
+    """用 AST 校验 SQL 是否为安全的单条只读语句；返回错误原因或 None。"""
     if not sql_text:
         return "SQL 为空"
     if ";" in sql_text:
         return "只允许单条 SQL 语句"
     if DANGEROUS_SQL_PATTERN.search(sql_text):
         return "检测到危险 SQL，已拒绝执行"
-    if not sql_text.upper().startswith("SELECT"):
+
+    try:
+        statements = sqlglot.parse(sql_text, read="mysql")
+    except sqlglot.errors.ParseError as exc:
+        return f"SQL 解析失败：{exc}"
+    if len(statements) != 1 or statements[0] is None:
+        return "只允许单条 SQL 语句"
+
+    tree = statements[0]
+    if not isinstance(tree, exp.Select):
         return "只允许 SELECT 查询"
+    if tree.args.get("into"):
+        return "禁止 SELECT ... INTO 导出"
+
+    for node in tree.walk():
+        if node.__class__.__name__ in FORBIDDEN_NODE_TYPES:
+            return "检测到写操作，已拒绝执行"
+
+    normalized = re.sub(r"\s+", "", sql_text).lower()
+    has_time = (
+        "start_time" in normalized
+        and "end_time" in normalized
+        and ("now()" in normalized or "current_timestamp" in normalized)
+    )
+    if not has_time:
+        return "SQL 必须包含 NOW() BETWEEN start_time AND end_time 有效期条件"
     return None
 
 
-async def generate_sql(question: str) -> tuple[str, str | None]:
-    """生成并校验 SQL，返回 (sql, error)。"""
+def apply_permission_filter(sql_text: str, user: UserContext) -> str:
+    """在服务端按用户前缀注入 name 过滤条件，防止 flexible_query 越权。"""
+    try:
+        tree = sqlglot.parse_one(sql_text, read="mysql")
+    except sqlglot.errors.ParseError:
+        return sql_text  # 后续统一校验会拒绝非法 SQL
+
+    if user.role == "admin":
+        return tree.sql(dialect="mysql")
+
+    if not user.allowed_prefixes:
+        deny_all = exp.EQ(this=exp.Literal.number(1), expression=exp.Literal.number(0))
+        return tree.where(deny_all, append=True).sql(dialect="mysql")
+
+    condition = exp.Paren(
+        this=exp.or_(*[
+            exp.Like(
+                this=exp.column("name"),
+                expression=exp.Literal.string(f"{prefix}%"),
+            )
+            for prefix in user.allowed_prefixes
+        ])
+    )
+    return tree.where(condition, append=True).sql(dialect="mysql")
+
+
+def _permission_hint(user: UserContext) -> str:
+    if user.role == "admin":
+        return ""
+    if not user.allowed_prefixes:
+        return "【权限约束】当前用户无权访问任何产品，任何查询结果都不得返回产品数据。\n"
+    prefixes = "、".join(f"'{p}%'" for p in user.allowed_prefixes)
+    return f"【权限约束】结果必须额外满足 name LIKE 以下前缀之一：{prefixes}。\n"
+
+
+async def generate_sql(question: str, user: UserContext | None = None) -> tuple[str, str | None]:
+    """生成、修正、注入权限并校验 SQL，返回 (sql, error)。"""
+    user = user or get_current_user()
     name_filter = build_name_filter(question)
     category_hint = ""
     if name_filter:
@@ -86,15 +157,15 @@ async def generate_sql(question: str) -> tuple[str, str | None]:
     prompt = NL2SQL_PROMPT.format(
         schema=PRODUCT_SCHEMA,
         category_hint=category_hint,
+        permission_hint=_permission_hint(user),
         question=question,
     )
     response = await raw_llm.ainvoke([HumanMessage(content=prompt)])
     sql_text = response.content.strip()
-    sql_text = re.sub(r"^```(sql)?\s*", "", sql_text, flags=re.I)
+    sql_text = re.sub(r"^```(sql)?\s*", "", sql_text, flags=re.IGNORECASE)
     sql_text = re.sub(r"\s*```$", "", sql_text)
     sql_text = sql_text.strip().rstrip(";").strip()
 
-    # 若 LLM 忽略了类别提示，强制修正错误的 name LIKE 条件。
     if name_filter:
         matched_prefixes = [p for values in CATEGORY_MAP.values() for p in values]
         has_target_prefix = any(p.lower() in sql_text.lower() for p in matched_prefixes)
@@ -102,15 +173,16 @@ async def generate_sql(question: str) -> tuple[str, str | None]:
             logger.warning("[flexible_query] LLM 生成的 SQL 未使用类别过滤，强制重写：%s", sql_text)
             replacement = name_filter if name_filter.startswith("(") else f"({name_filter})"
             sql_text = re.sub(
-                r"name\s+LIKE\s+'%[^%]+%'", replacement, sql_text, flags=re.I
+                r"name\s+LIKE\s+'%[^%]+%'", replacement, sql_text, flags=re.IGNORECASE
             )
 
+    sql_text = apply_permission_filter(sql_text, user)
     return sql_text, validate_readonly_sql(sql_text)
 
 
-async def run_flexible_query(question: str) -> str:
+async def run_flexible_query(question: str, user: UserContext | None = None) -> str:
     """自然语言查询的完整流程，返回 JSON 字符串。"""
-    sql_text, error = await generate_sql(question)
+    sql_text, error = await generate_sql(question, user)
     if error:
         return json.dumps({"error": error}, ensure_ascii=False)
 

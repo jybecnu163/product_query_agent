@@ -137,7 +137,7 @@ async def flexible_query(question: str) -> str:
 
     例如："价格最低的 3 个产品"、"库存超过 20 的产品"。
     """
-    return await run_flexible_query(question)
+    return await run_flexible_query(question, get_current_user())
 
 
 @tool

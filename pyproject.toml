@@ -15,6 +15,7 @@ dependencies = [
     "pydantic-settings>=2.2",
     "PyJWT>=2.8",
     "sqlalchemy>=2.0",
+    "sqlglot>=25.0",
     "aiomysql>=0.2.0",
     "redis>=5.0",
     "langchain-core>=0.2",

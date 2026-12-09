@@ -20,3 +20,20 @@
   - 无凭证访问 `/chat` 返回 401；登录与 token 往返测试通过。
 - **验证命令**：`python -m pytest -q` → `39 passed`
 - **注意**：`JWT_SECRET` 当前为开发默认值，生产部署前必须替换为强随机密钥；`DEMO_USERS` 仅用于本地演示。
+
+## T02 加固 NL2SQL 权限与只读边界（2026-12-09）
+
+- **状态**：完成
+- **目标**：让 `flexible_query` 遵循与工具一致的权限模型，并用 SQL 解析器加固只读边界。
+- **改动摘要**：
+  - `services/sql_generator.py` 改用 `sqlglot` 解析 SQL，拒绝多语句、写操作节点、`SELECT ... INTO` 与危险函数。
+  - 新增加服务端权限过滤 `apply_permission_filter()`：普通用户按 `allowed_prefixes` 注入 `name LIKE '前缀%'`，无前缀用户注入 `1 = 0`。
+  - 强制校验 SQL 包含 `start_time` / `end_time` 与 `NOW()` 有效期条件。
+  - `flexible_query` 工具与 `decompose_node` 均传入当前用户上下文。
+  - `sql/schema.sql` 增加只读数据库账号的最小授权示例注释。
+  - `pyproject.toml` 增加 `sqlglot>=25.0`。
+- **验收结果**：
+  - 受限用户的 NL2SQL 无法查询授权前缀之外的产品。
+  - 危险 SQL、多语句、`INTO OUTFILE`、缺少有效期条件的 SQL 均被拒绝。
+- **验证命令**：`python -m pytest -q` → `47 passed`
+

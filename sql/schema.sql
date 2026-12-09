@@ -71,3 +71,11 @@ WHERE NOT EXISTS (SELECT 1 FROM product WHERE name = 'MacBook Pro');
 INSERT INTO product (name, stock, price, start_time, end_time, version)
 SELECT 'iPad Air', 50, 4399.00, DATE_SUB(NOW(), INTERVAL 1 YEAR), DATE_ADD(NOW(), INTERVAL 1 YEAR), 1
 WHERE NOT EXISTS (SELECT 1 FROM product WHERE name = 'iPad Air');
+
+-- 生产环境最小权限示例（按需设置密码后启用）：
+-- CREATE USER 'pqa_ro'@'%' IDENTIFIED BY '<strong-password>';
+-- GRANT SELECT ON test.product TO 'pqa_ro'@'%';
+-- GRANT SELECT, INSERT ON test.query_log TO 'pqa_ro'@'%';
+-- GRANT SELECT, INSERT ON test.feedback TO 'pqa_ro'@'%';
+-- GRANT SELECT ON test.prompt_version TO 'pqa_ro'@'%';
+-- FLUSH PRIVILEGES;
