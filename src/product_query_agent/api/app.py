@@ -3,7 +3,10 @@ import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .. import __version__
@@ -16,8 +19,28 @@ from ..infra.ratelimit import close_ratelimit
 from ..infra.semantic import semantic_index
 from ..services.tasks import semantic_rebuild_task, stock_monitor_task
 from .routers import admin, auth, chat, feedback, pages, products
+from .schemas import ErrorResponse
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+
+
+def _error_response(
+    request: Request,
+    status_code: int,
+    code: str,
+    message: str,
+    details: object | None = None,
+) -> JSONResponse:
+    """构造统一的错误响应，携带当前请求 ID（如已设置）。"""
+    payload = ErrorResponse(
+        error={
+            "code": code,
+            "message": message,
+            "request_id": getattr(request.state, "request_id", None),
+            "details": details,
+        }
+    )
+    return JSONResponse(status_code=status_code, content=payload.model_dump(mode="json"))
 
 
 @asynccontextmanager
@@ -65,6 +88,27 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+    @app.exception_handler(HTTPException)
+    async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
+        return _error_response(
+            request, exc.status_code,
+            "http_error", str(exc.detail), exc.headers,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        return _error_response(
+            request, 422, "validation_error", "请求参数校验失败", jsonable_encoder(exc.errors())
+        )
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        logger.exception("未处理异常")
+        return _error_response(request, 500, "internal_error", "服务器内部错误")
+
     for module in (pages, auth, chat, products, feedback, admin):
         app.include_router(module.router)
     return app

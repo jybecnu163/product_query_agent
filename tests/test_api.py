@@ -24,12 +24,22 @@ def auth_headers(role: str = "admin", user_id: str = "admin_001") -> dict:
 
 
 @pytest.fixture
-def client(monkeypatch):
+def _patched_app(monkeypatch):
     monkeypatch.setattr(app_module, "semantic_index", AsyncMock())
     monkeypatch.setattr(app_module, "stock_monitor_task", _noop_task)
     monkeypatch.setattr(app_module, "semantic_rebuild_task", _noop_task)
-    app = app_module.create_app()
-    with TestClient(app) as test_client:
+    return app_module.create_app()
+
+
+@pytest.fixture
+def client(_patched_app):
+    with TestClient(_patched_app) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def error_client(_patched_app):
+    with TestClient(_patched_app, raise_server_exceptions=False) as test_client:
         yield test_client
 
 
@@ -137,7 +147,8 @@ def test_products_endpoint(client, monkeypatch):
 
     monkeypatch.setattr(products_router, "query_active_product", FakeTool())
     response = client.get("/products", headers=auth_headers())
-    assert response.json() == {"found": True, "products": []}
+    assert response.json()["found"] is True
+    assert response.json()["products"] == []
 
 
 def test_feedback_success(client, monkeypatch):
@@ -177,4 +188,33 @@ def test_login_endpoint(client, monkeypatch):
     assert ok.status_code == 200
     assert ok.json()["token_type"] == "bearer"
     assert bad.status_code == 401
+
+
+def test_validation_error_envelope(error_client):
+    response = error_client.post(
+        "/chat", json={"question": ""}, headers=auth_headers()
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_http_exception_envelope(error_client):
+    response = error_client.get("/admin/stats")
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "http_error"
+
+
+def test_unhandled_exception_envelope(error_client, monkeypatch):
+    async def fail(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(chat_router, "ask_async", fail)
+    response = error_client.post(
+        "/chat", json={"question": "库存？"}, headers=auth_headers()
+    )
+    assert response.status_code == 500
+    body = response.json()["error"]
+    assert body["code"] == "internal_error"
+    assert body["message"] == "服务器内部错误"
+    assert "boom" not in response.text
 

@@ -1,5 +1,7 @@
 """HTTP 请求模型。"""
 
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 
@@ -30,3 +32,35 @@ class FeedbackResponse(BaseModel):
 class RebuildResponse(BaseModel):
     success: bool
     count: int
+
+
+class ChatResponse(BaseModel):
+    """普通查询响应。"""
+
+    answer: str
+    user_id: str
+    thread_id: str
+
+
+class ProductListResponse(BaseModel):
+    """产品列表响应。"""
+
+    found: bool
+    products: list[dict] = Field(default_factory=list)
+    from_cache: bool | None = None
+    message: str | None = None
+
+
+class ErrorDetail(BaseModel):
+    """统一错误体。"""
+
+    code: str
+    message: str
+    request_id: str | None = None
+    details: Any | None = None
+
+
+class ErrorResponse(BaseModel):
+    """所有 4xx/5xx 响应的统一结构。"""
+
+    error: ErrorDetail

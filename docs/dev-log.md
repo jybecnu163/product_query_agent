@@ -95,3 +95,14 @@
 - **验收结果**：94 个测试通过，总覆盖率 78.67%，Ruff 检查通过。
 - **验证命令**：`python -m pytest -q` + `python -m ruff check src tests`
 
+## T08 统一错误响应与接口契约（2026-12-09）
+
+- **状态**：完成
+- **目标**：所有 4xx/5xx 使用统一错误体，避免异常文本泄露。
+- **改动摘要**：
+  - `api/schemas.py` 新增 `ErrorDetail` / `ErrorResponse` / `ChatResponse` / `ProductListResponse`。
+  - `api/app.py` 注册 HTTPException、参数校验、未处理异常三类全局处理器。
+  - 管理路由改为返回通用错误文案；`/chat`、`/products` 增加响应模型与摘要。
+- **验收结果**：97 个测试通过；错误响应统一为 `{"error": {code, message, request_id, details}}`，500 不泄露异常细节。
+- **验证命令**：`python -m pytest -q` + `python -m ruff check src tests`
+

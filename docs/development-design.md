@@ -188,7 +188,7 @@ SSE 公共响应头：`Cache-Control: no-cache`、`Connection: keep-alive`、`X-
 | Agent 执行异常     | 记录 `status=error`，普通接口返回友好文案；SSE 发 `error` 事件      |
 | 数据库查询失败        | 工具返回 `found=false` 及安全提示，避免堆栈泄露                    |
 | 审计写入失败         | 只记 warning，不影响主流程                                  |
-| 看板/Prompt 查询失败 | `repositories` 抛异常，路由转 `HTTPException(500)`        |
+| 看板/Prompt 查询失败 | 路由转通用 `HTTPException(500)`，由全局处理器统一封装      |
 
 ## 9. 测试策略
 

@@ -11,7 +11,7 @@ from ...core.security import UserContext, current_user
 from ...services.agent import ask_async, ask_stream, ask_stream_with_thinking
 from ...services.product_tools import query_active_product
 from ..deps import get_authenticated_user
-from ..schemas import ChatRequest
+from ..schemas import ChatRequest, ChatResponse
 
 logger = logging.getLogger("product_agent.api")
 router = APIRouter()
@@ -23,10 +23,10 @@ SSE_HEADERS = {
 }
 
 
-@router.post("/chat")
+@router.post("/chat", response_model=ChatResponse, summary="普通查询")
 async def chat(
     body: ChatRequest, user: UserContext = Depends(get_authenticated_user)
-) -> dict:
+) -> ChatResponse:
     answer = await ask_async(body.question, user, thread_id=body.thread_id)
     return {"answer": answer, "user_id": user.user_id, "thread_id": body.thread_id}
 

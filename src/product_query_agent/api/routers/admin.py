@@ -25,7 +25,7 @@ async def admin_stats(days: int = 7) -> dict:
         return await get_admin_stats(days)
     except Exception as exc:
         logger.exception("统计接口异常")
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail="统计数据查询失败") from exc
 
 
 @router.get("/prompts")
@@ -33,7 +33,7 @@ async def prompts() -> dict:
     try:
         return {"prompts": await list_prompts()}
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail="Prompt 列表查询失败") from exc
 
 
 @router.post("/admin/semantic/rebuild", response_model=RebuildResponse)
