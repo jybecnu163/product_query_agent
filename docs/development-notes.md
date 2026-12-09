@@ -24,7 +24,7 @@
 - FastAPI 应用工厂 + lifespan：启动 Prometheus、后台任务、语义索引；关闭时取消任务、关闭缓存、释放连接池。
 - Agent 具备写意图前置拦截、按用户限流、`ContextVar` 权限过滤、NL2SQL 只读校验、审计日志。
 - 前端已从内联 HTML 拆分为 Jinja2 模板与独立 CSS/JS，SSE 普通流与思考流均可工作。
-- 已有 50 个单元测试，覆盖配置、认证、权限、缓存、会话 Checkpointer、限流、指标、SQL 校验与基础 API。
+- 已有 53 个单元测试，覆盖配置、认证、权限、缓存、会话 Checkpointer、Redis 限流、指标、SQL 校验与基础 API。
 
 ### 2.2 静态检查明细（Ruff）
 
@@ -72,7 +72,7 @@
 | 状态 | 当前位置 | 多实例风险 |
 | --- | --- | --- |
 | 会话 | `memory` 默认 / `redis` 可切换（T03） | 需设置 `CHECKPOINTER_BACKEND=redis` 才共享 |
-| 限流 | `defaultdict` 内存桶 | 实际限流阈值被实例数放大 |
+| 限流 | `memory` 默认 / `redis` 可切换（T04） | 需设置 `RATELIMIT_BACKEND=redis` 才共享 |
 | Prompt 缓存 | `_prompt_cache` 字典 | 版本更新无法跨实例失效 |
 | 语义向量 | 进程内 `numpy` 数组 | 每实例独立重建，冷启动慢且内存重复 |
 | 告警去重 | `_notified` 集合 | 重复告警 |

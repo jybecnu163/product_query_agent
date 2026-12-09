@@ -12,6 +12,7 @@ from ..infra.cache import close_cache
 from ..infra.checkpointer import close_checkpointer, setup_checkpointer
 from ..infra.database import dispose_engine
 from ..infra.metrics import metrics
+from ..infra.ratelimit import close_ratelimit
 from ..infra.semantic import semantic_index
 from ..services.tasks import semantic_rebuild_task, stock_monitor_task
 from .routers import admin, auth, chat, feedback, pages, products
@@ -47,6 +48,10 @@ async def lifespan(app: FastAPI):
             await close_checkpointer()
         except Exception as exc:
             logger.warning("关闭 Checkpointer 失败：%s", exc)
+        try:
+            await close_ratelimit()
+        except Exception as exc:
+            logger.warning("关闭限流客户端失败：%s", exc)
         await dispose_engine()
         logger.info("资源已清理")
 

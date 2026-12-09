@@ -109,4 +109,4 @@ pytest
 
 - Agent 仅允许只读查询：写意图先由正则拦截，LLM 生成的 SQL 还要经过 `sqlglot` AST 白名单校验，并按用户注入权限过滤；**生产环境仍应使用只读数据库账号**。
 - 身份由服务端 JWT 提供，客户端不再提交 `role` / `allowed_prefixes`；`X-User-Id` 已被忽略。生产环境必须替换 `JWT_SECRET` 并将 `DEMO_USERS` 接入真实用户系统。
-- 会话状态默认使用内存 Checkpointer；设置 `CHECKPOINTER_BACKEND=redis` 可跨实例共享。限流桶与指标仍为进程内状态，多实例部署时需替换为 Redis 等共享存储。
+- 会话状态与限流默认使用内存实现；设置 `CHECKPOINTER_BACKEND=redis` 和 `RATELIMIT_BACKEND=redis` 可跨实例共享。指标、Prompt 缓存与语义索引仍为进程内状态。

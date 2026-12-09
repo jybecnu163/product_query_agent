@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     # 限流
     rate_limit_rps: float = 5
     rate_limit_burst: int = 10
+    # 限流后端：memory（单机）或 redis（多实例共享）
+    ratelimit_backend: str = "memory"
 
     # 后台任务
     low_stock_threshold: int = 5

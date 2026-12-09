@@ -87,7 +87,7 @@ product_query_agent/
 | 数据库 | `get_engine()`、`dispose_engine()` | 懒加载异步引擎；注册 SQL 前后钩子记录耗时与用户 |
 | 缓存 | `get_cache()`、`close_cache()` | Redis 优先，健康检查失败回退内存 TTL |
 | 会话 Checkpointer | `build_checkpointer()`、`setup_checkpointer()` | `memory` / `redis` 可切换，多实例共享会话 |
-| 限流 | `TokenBucket`、`get_bucket()` | 按 `user_id` 分桶，令牌不足直接拒绝 |
+| 限流 | `TokenBucket`、`RedisTokenBucket`、`get_bucket()` | 按 `user_id` 分桶，可选 Redis 原子共享 |
 | 指标 | `Metrics`、`metrics` | Prometheus 可用则暴露指标，否则内存统计；`GET /metrics` 返回快照 |
 | LLM | `raw_llm` | `ChatOllama` 裸模型，工具绑定在图层完成以避免循环依赖 |
 | 语义索引 | `ProductSemanticIndex`、`semantic_index` | 惰性加载 `sentence-transformers`，启动时与定时重建向量 |
@@ -198,7 +198,7 @@ sequenceDiagram
 | 产品/日志/反馈/Prompt | MySQL | 共享 |
 | 查询结果缓存 | Redis（不可用时内存） | Redis 共享；回退内存时不一致 |
 | 会话状态 | `memory`（默认）或 `redis` Checkpointer | 需设置 `CHECKPOINTER_BACKEND=redis` 才共享 |
-| 限流桶 | 进程内字典 | 不共享，需换 Redis 令牌桶 |
+| 限流桶 | `memory` 默认 / `redis` 可切换（T04） | 需设置 `RATELIMIT_BACKEND=redis` 才共享 |
 | 指标 | Prometheus 或进程内内存 | 内存模式不共享 |
 | Prompt 版本缓存 | 进程内字典 | 不共享，需加 TTL/广播失效 |
 | 语义向量 | 进程内内存 | 不共享，每实例独立重建 |
@@ -246,6 +246,6 @@ graph LR
 单机开发可直接 `python main.py serve`。多实例部署前需解决：
 
 - 设置 `CHECKPOINTER_BACKEND=redis`，使用共享 Checkpointer。
-- 将限流桶、指标、Prompt 缓存、语义索引、告警去重迁移到共享存储。
+- 设置 `RATELIMIT_BACKEND=redis`；指标、Prompt 缓存、语义索引、告警去重仍需迁移到共享存储。
 - 替换开发用 `JWT_SECRET` 与 `DEMO_USERS`，接入企业统一身份系统。
 - 为 NL2SQL 账号配置最小权限，并在生产环境使用只读数据库账号。

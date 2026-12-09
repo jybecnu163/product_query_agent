@@ -50,3 +50,14 @@
 - **验证命令**：`python -m pytest -q` → `50 passed`
 - **注意**：真正的跨实例会话延续需在有 Redis 的环境将 `CHECKPOINTER_BACKEND` 设为 `redis` 后手工验证。
 
+## T04 限流桶迁移到 Redis（2026-12-09）
+
+- **状态**：完成
+- **目标**：多实例部署时按用户共享限流计数。
+- **改动摘要**：
+  - `infra/ratelimit.py` 增加 `RedisTokenBucket` 与 `RedisRateLimiter`，用 Lua 脚本原子更新令牌。
+  - 保留 `get_bucket()` 接口；`RATELIMIT_BACKEND=redis` 时走 Redis，异常回退内存并只告警一次。
+  - `api/app.py` 关闭阶段调用 `close_ratelimit()`；`.env.example` / `.env` 增加 `RATELIMIT_BACKEND`。
+- **验收结果**：内存后端行为不变；Redis 后端返回共享桶；Redis 失败回退内存；关闭时释放客户端。
+- **验证命令**：`python -m pytest -q` → `53 passed`
+
