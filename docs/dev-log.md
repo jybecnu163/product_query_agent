@@ -84,3 +84,14 @@
 - **验收结果**：`python -m ruff check src tests` → `All checks passed!`；58 个测试全部通过。
 - **验证命令**：`python -m ruff check src tests` + `python -m pytest -q`
 
+## T07 测试覆盖率提升至 75%（2026-12-09）
+
+- **状态**：完成
+- **目标**：核心链路可回归，覆盖率从 56% 提升至 75% 以上。
+- **改动摘要**：
+  - 新增 `test_agent.py`、`test_product_tools.py`、`test_repositories.py`、`test_semantic.py`，并扩展 `test_api.py`。
+  - 覆盖 Agent 三条入口、5 个工具、数据访问层、语义索引、SSE、导出、认证与管理接口。
+  - `pyproject.toml` 增加 `pytest-cov` 与 `addopts`（`--cov-fail-under=75`）。
+- **验收结果**：94 个测试通过，总覆盖率 78.67%，Ruff 检查通过。
+- **验证命令**：`python -m pytest -q` + `python -m ruff check src tests`
+

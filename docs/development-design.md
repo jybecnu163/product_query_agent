@@ -205,10 +205,14 @@ SSE 公共响应头：`Cache-Control: no-cache`、`Connection: keep-alive`、`X-
 | `test_ratelimit.py`     | 令牌消耗、补充、按用户隔离、Redis 后端与回退 |
 | `test_metrics.py`       | 内存指标计数与平均值                   |
 | `test_api.py`           | 页面、静态资源、API、参数校验（mock 外部依赖）  |
+| `test_agent.py`         | 写意图拦截、限流、普通流与思考流                 |
+| `test_product_tools.py` | 缓存、权限过滤、批量/对比/语义搜索工具          |
+| `test_repositories.py`  | 产品查询、审计写入、看板统计聚合                 |
+| `test_semantic.py`      | 索引重建、向量检索与后台任务                     |
 
 测试约定：
 
-- `pytest` 配置位于 `pyproject.toml`：`pythonpath = ["src"]`、`asyncio_mode = "auto"`。
+- `pytest` 配置位于 `pyproject.toml`：`pythonpath = ["src"]`、`asyncio_mode = "auto"`，并通过 `addopts` 强制 `--cov-fail-under=75`。
 - 禁止测试连接真实 MySQL / Ollama / Redis；使用 `unittest.mock.AsyncMock` 替换。
 - API 测试通过 `create_app()` 与 `TestClient`，并 mock `semantic_index.rebuild()` 与后台任务。
 - 新增工具时，至少测试纯函数部分（过滤条件、SQL 校验、结果序列化）。

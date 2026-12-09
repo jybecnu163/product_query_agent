@@ -1,4 +1,5 @@
 import asyncio
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -6,7 +7,10 @@ from fastapi.testclient import TestClient
 
 from product_query_agent.api import app as app_module
 from product_query_agent.api.auth import create_access_token
+from product_query_agent.api.routers import admin as admin_router
 from product_query_agent.api.routers import chat as chat_router
+from product_query_agent.api.routers import feedback as feedback_router
+from product_query_agent.api.routers import products as products_router
 from product_query_agent.core.security import UserContext
 
 
@@ -78,3 +82,99 @@ def test_invalid_feedback_rating(client):
         "thread_id": "t1", "question": "q", "answer": "a", "rating": 0,
     }, headers=auth_headers())
     assert response.json()["success"] is False
+
+
+async def _token_stream(chunks):
+    for chunk in chunks:
+        yield chunk
+
+
+def test_chat_stream_endpoint(client, monkeypatch):
+    async def fake_stream(question, user, thread_id):
+        for chunk in ["第一行\n第二行", "结束"]:
+            yield chunk
+
+    monkeypatch.setattr(chat_router, "ask_stream", fake_stream)
+    response = client.post(
+        "/chat/stream", json={"question": "库存？"}, headers=auth_headers()
+    )
+    assert response.status_code == 200
+    assert "第一行\\n第二行" in response.text
+    assert "[DONE]" in response.text
+
+
+def test_chat_thinking_stream_endpoint(client, monkeypatch):
+    async def fake_stream(question, user, thread_id):
+        yield {"type": "thinking", "content": "分析中"}
+        yield {"type": "token", "content": "答案"}
+
+    monkeypatch.setattr(chat_router, "ask_stream_with_thinking", fake_stream)
+    response = client.post(
+        "/chat/stream_thinking", json={"question": "库存？"}, headers=auth_headers()
+    )
+    assert '"type": "thinking"' in response.text
+    assert '"content": "答案"' in response.text
+
+
+def test_export_endpoint(client, monkeypatch):
+    class FakeTool:
+        async def ainvoke(self, args):
+            return '{"found": true, "products": [{"id": 1, "name": "iPhone", "stock": 3, "price": 10}]}'
+
+    monkeypatch.setattr(chat_router, "query_active_product", FakeTool())
+    response = client.post(
+        "/chat/export", json={"question": "iPhone"}, headers=auth_headers()
+    )
+    assert response.status_code == 200
+    assert "iPhone" in response.text
+    assert response.headers["content-type"].startswith("text/csv")
+
+
+def test_products_endpoint(client, monkeypatch):
+    class FakeTool:
+        async def ainvoke(self, args):
+            return '{"found": true, "products": []}'
+
+    monkeypatch.setattr(products_router, "query_active_product", FakeTool())
+    response = client.get("/products", headers=auth_headers())
+    assert response.json() == {"found": True, "products": []}
+
+
+def test_feedback_success(client, monkeypatch):
+    monkeypatch.setattr(feedback_router, "record_feedback", AsyncMock(return_value=True))
+    response = client.post("/feedback", json={
+        "thread_id": "t1", "question": "q", "answer": "a", "rating": 1,
+    }, headers=auth_headers())
+    assert response.json()["success"] is True
+
+
+def test_admin_stats_and_prompts(client, monkeypatch):
+    monkeypatch.setattr(
+        admin_router, "get_admin_stats", AsyncMock(return_value={"days": 7, "trend": []})
+    )
+    monkeypatch.setattr(
+        admin_router, "list_prompts", AsyncMock(return_value=[{"version": "v1"}])
+    )
+    assert client.get("/admin/stats", headers=auth_headers()).json()["days"] == 7
+    assert client.get("/prompts", headers=auth_headers()).json()["prompts"][0]["version"] == "v1"
+
+
+def test_semantic_rebuild_endpoint(client, monkeypatch):
+    fake_index = SimpleNamespace(products=[1, 2], rebuild=AsyncMock())
+    monkeypatch.setattr(admin_router, "semantic_index", fake_index)
+    response = client.post("/admin/semantic/rebuild", headers=auth_headers())
+    assert response.json() == {"success": True, "count": 2}
+
+
+def test_login_endpoint(client, monkeypatch):
+    from product_query_agent.api import auth as auth_module
+
+    monkeypatch.setattr(auth_module, "load_demo_users", lambda: [
+        auth_module.DemoUser(user_id="admin_001", password="secret", role="admin")
+    ])
+    ok = client.post("/auth/login", json={"user_id": "admin_001", "password": "secret"})
+    bad = client.post("/auth/login", json={"user_id": "admin_001", "password": "wrong"})
+    assert ok.status_code == 200
+    assert ok.json()["token_type"] == "bearer"
+    assert bad.status_code == 401
+

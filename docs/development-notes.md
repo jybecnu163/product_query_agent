@@ -11,7 +11,7 @@
 | 语法编译 | `python -m compileall -q src tests` | 通过，无语法错误 |
 | 应用可导入 | `python -c "... from product_query_agent.api.app import app ..."` | 成功；应用注册 5 个路由模块 |
 | 静态检查 | `python -m ruff check src tests` | 初始 55 个问题；T06 后 `All checks passed!` |
-| 测试覆盖率 | `python -m pytest --cov=src/product_query_agent --cov-report=term-missing` | **48%**（1049 语句，547 未覆盖） |
+| 测试覆盖率 | `python -m pytest --cov=src/product_query_agent --cov-report=term-missing` | 初始 48%；T07 后 78.67%（94 测试） |
 | 待办标记扫描 | 搜索 `TODO/FIXME/XXX/HACK/NotImplemented` | 1 处明确 TODO（库存通知渠道） |
 | 进程内状态扫描 | 搜索 `MemorySaver/defaultdict/_prompt_cache/_notified/lru_cache` | 6 类进程内状态 |
 
@@ -24,7 +24,7 @@
 - FastAPI 应用工厂 + lifespan：启动 Prometheus、后台任务、语义索引；关闭时取消任务、关闭缓存、释放连接池。
 - Agent 具备写意图前置拦截、按用户限流、`ContextVar` 权限过滤、NL2SQL 只读校验、审计日志。
 - 前端已从内联 HTML 拆分为 Jinja2 模板与独立 CSS/JS，SSE 普通流与思考流均可工作。
-- 已有 58 个单元测试，覆盖配置、认证、权限、缓存、Prompt TTL、会话 Checkpointer、Redis 限流、指标、SQL 校验与基础 API。
+- 已有 94 个单元测试，覆盖配置、认证、权限、缓存、Prompt TTL、会话 Checkpointer、Redis 限流、Agent 编排、工具层、数据访问、语义索引、SSE 与管理接口。
 
 ### 2.2 静态检查明细（Ruff）
 
@@ -46,7 +46,9 @@
 
 ### 2.3 覆盖率短板
 
-整体覆盖率 **48%**。关键未覆盖区域：
+> 以下为初始检测快照；T07 后整体覆盖率为 **78.67%**，关键链路已覆盖。
+
+初始覆盖率 **48%**。关键未覆盖区域：
 
 | 模块 | 覆盖率 | 说明 |
 | --- | ---: | --- |
