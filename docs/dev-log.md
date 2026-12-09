@@ -125,3 +125,14 @@
 - **验收结果**：99 个测试通过；两种模式字段一致，Prometheus 数值按标签聚合。
 - **验证命令**：`python -m pytest -q`
 
+## T11 库存告警通知渠道（2026-12-09）
+
+- **状态**：完成
+- **目标**：低库存告警可推送到企业微信/钉钉/飞书，且跨实例去重。
+- **改动摘要**：
+  - 新增 `infra/notifier.py`，按 `ALERT_WEBHOOK_TYPE` 构造消息体；未配置 URL 时只记日志。
+  - `services/tasks.py` 使用缓存键 `alert:low_stock:{id}` + TTL 去重，替代原进程内集合。
+  - `pyproject.toml` 将 `httpx` 提升为运行时依赖；新增告警相关配置项。
+- **验收结果**：102 个测试通过；去重逻辑与三种消息体被覆盖。
+- **验证命令**：`python -m pytest -q`
+

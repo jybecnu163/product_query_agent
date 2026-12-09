@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     # 后台任务
     low_stock_threshold: int = 5
     stock_monitor_interval: int = 60
+    # 库存告警 Webhook，留空则只记录日志
+    alert_webhook_url: str = ""
+    alert_webhook_type: str = "wecom"
+    alert_dedup_ttl: int = 86400
 
     # LLM
     ollama_host: str = "127.0.0.1"

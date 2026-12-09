@@ -3,23 +3,26 @@ import asyncio
 
 from ..core.config import settings
 from ..core.logging import logger
+from ..infra.cache import get_cache
+from ..infra.notifier import send_alert
 from ..infra.semantic import semantic_rebuild_task  # noqa: F401  供 app 统一导入
 from ..repositories.product import fetch_low_stock_products
 
-_notified: set[int] = set()
-
 
 async def stock_monitor_task() -> None:
-    """定期检查低库存产品并记录告警。"""
+    """定期检查低库存产品并通过 Webhook 告警（带 TTL 去重）。"""
     while True:
         try:
             rows = await fetch_low_stock_products(settings.low_stock_threshold)
+            cache = await get_cache()
             for product_id, name, stock in rows:
-                if product_id in _notified:
+                key = f"alert:low_stock:{product_id}"
+                if await cache.get(key) is not None:
                     continue
-                _notified.add(product_id)
-                logger.warning("[库存告警] %s 库存仅剩 %s 件", name, stock)
-                # TODO: 对接通知渠道（企业微信 / 钉钉 / 邮件）
+                await cache.set(key, "1", settings.alert_dedup_ttl)
+                message = f"[库存告警] {name} 库存仅剩 {stock} 件"
+                logger.warning(message)
+                await send_alert(message)
         except Exception as exc:  # noqa: BLE001 - 后台任务需持续运行
             logger.exception("库存监控异常：%s", exc)
 
